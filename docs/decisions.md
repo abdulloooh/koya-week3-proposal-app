@@ -138,6 +138,7 @@ Good ideas that came up too late to build and test safely.
 
 | Idea | Today |
 | --- | --- |
+| After a rejection, require a change or a reply before resubmitting. A reply counts because sometimes the approver only needs an answer | It can be resubmitted unchanged. The approver is told that no section was changed |
 | Save an unfinished form before Claude writes anything | The form is saved only after Claude has written the proposal |
 | Show a character counter | Text pasted over the limit is cut off without a message |
 | Let a tester get the emails in their own inbox | All emails go to the owner. This needs a verified domain first, then a box for the address and a cap on sending, so nobody can use it for spam |
