@@ -40,6 +40,8 @@ lib/
   claude.ts                        # the only place that calls Claude
   transitions.ts                   # allowed status changes
   events.ts                        # event logging
+  activity-text.ts                 # plain names for the activity log
+  gap-answers.ts                   # puts a typed answer where [NEEDS INPUT] was
   email.ts                         # Resend email from template
   proposal-pdf.tsx                 # PDF layout
   simulate.ts, simulations.ts      # failures a reviewer can trigger on purpose

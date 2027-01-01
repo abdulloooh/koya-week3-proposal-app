@@ -95,6 +95,9 @@ The first plan had no logins, and approvers typed their own name. That proved an
 | The app cannot report its own outage | If the website is down, none of its code runs. | An outside uptime monitor would be the next step. |
 | Supporting material is pasted text, not a file upload | The brief asks for relevant use of the material, not for uploads. Files would add parsing, size limits and storage of client documents. | The salesperson must copy text out of a document. |
 | Warnings do not block submission, but gaps do | A gap is known to be unfinished. A warning can be a false alarm, so a person decides. | A careless team could ignore warnings. |
+| Each missing detail has its own box | The salesperson answers the question where it is asked. Plain code puts the answer where the marker was, so it is free and changes nothing else. | If Claude's questions and markers don't line up, the section must be edited by hand. |
+| One part of a proposal is changed at a time | Submitting while a section is open could leave typed text behind. | Finish or cancel an edit before submitting. |
+| Sign-ins are hidden from the activity log at first | They outnumbered the real work. They are one click away. | None. |
 
 ### What counts as a price or timeline
 
@@ -128,6 +131,8 @@ Any section that still contains `[NEEDS INPUT]` is blocked too.
 - **1 Jan 2027, deleted timeline could be submitted (found by hand):** deleting [NEEDS INPUT] without answering removed the blocker and left only a warning. **Root cause:** the block looked for the marker, not for the answer. **Fix:** a section with no price or no timeline now blocks submission. The first fix still accepted "the timeline is 1", because any number counted. The second fix accepted only set wordings, so it wrongly blocked "before q2 of this year". **Final fix:** block only text that clearly has no answer, and leave unusual wording to the approver.
 - **1 Jan 2027, PDF layout:** the footer was missing and a section title could sit alone at the bottom of a page. **Root cause:** a line spacing setting on the whole page made the PDF library drop the footer, and its "keep with next" option did not hold for short paragraphs. Checking only that a PDF existed would have missed both. **Fix:** spacing is set on the text, and each title is grouped with its first paragraph.
 - **1 Jan 2027, blank page during a login outage:** with the login service unavailable, pages hung instead of explaining. **Root cause:** the library retries for about 30 seconds on its own. **Fix:** the check stops after 8 seconds and says that sign-in is unavailable. An outage is no longer treated as being signed out.
+- **1 Jan 2027, old text after saving (found in live testing):** a saved edit closed the editor and showed the old text for a moment, as if it had failed. Submitting in that moment was refused as out of date. **Root cause:** the page closed the editor when the server replied, before the new text had loaded. **Fix:** closing the editor and showing the new text now happen together, and the button says "Saving…" until then.
+- **1 Jan 2027, hesitant and repeated wording (found in live testing):** the Introduction gave the same fact twice, and deliverables sounded unsure ("you would receive"). **Root cause:** the rule to avoid promises was meant for benefits and approaches, but nothing said that agreed deliverables are different. **Fix:** the prompt asks for each fact once and firm deliverables, only for things that were supplied. Aims are still worded as aims.
 
 ## Reflection notes
 
