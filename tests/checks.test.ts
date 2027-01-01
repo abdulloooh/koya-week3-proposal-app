@@ -70,8 +70,9 @@ test("a deleted price or timeline counts as unanswered, whatever the form said",
   const missing = (changed: Partial<Sections>) => findUnanswered({ ...sections, ...changed }).map((item) => item.section);
   assert.deepEqual(missing({ timeline: "The proposed timeline for this work is", pricing: "To be agreed" }), ["timeline", "pricing"]);
   assert.deepEqual(missing({ timeline: "The proposed timeline for this work is 1", pricing: "The price is 1" }), ["timeline", "pricing"]);
-  for (const timeline of ["1 week", "About a month", "Done in Q2", "Ready by 15 March", "By 15/03/2027", "4-6 weeks"]) assert.deepEqual(missing({ timeline }), [], timeline);
-  for (const pricing of ["₦500", "#200,000", "3,00000", "$90", "1.8 million"]) assert.deepEqual(missing({ pricing }), [], pricing);
+  for (const timeline of ["The timeline is 1.", "We will agree this later", "It may change"]) assert.deepEqual(missing({ timeline }), ["timeline"], timeline);
+  for (const timeline of ["1 week", "About a month", "Done in Q2", "Ready by 15 March", "By 15/03/2027", "4-6 weeks", "to be completed before q2 of this year", "3 sprints", "6wks", "mid-march", "within a fortnight"]) assert.deepEqual(missing({ timeline }), [], timeline);
+  for (const pricing of ["₦500", "#200,000", "3,00000", "$90", "1.8 million", "KES 500", "₵300", "This pilot is free of charge."]) assert.deepEqual(missing({ pricing }), [], pricing);
   assert.deepEqual(missing({ pricing: "The price is [NEEDS INPUT]." }), []); // already listed as a question
   assert.deepEqual(missing({}), []);
 });

@@ -152,23 +152,30 @@ export function findFigureWarnings(
 }
 
 // A price or timeline can disappear without leaving a marker, for example when someone deletes it in
-// an edit. "The timeline is 1" is no better, because nobody can tell one what. The proposal is then
-// as unfinished as one with a gap, so this blocks submission. It checks that an answer is there, not
-// that it is sensible: only a person can judge that, which is what approval is for.
+// an edit. "The timeline is 1" is no better, because nobody can tell one what. This blocks
+// submission, so it must only catch text that clearly has no answer. People word things in many ways,
+// and wrongly blocking a good answer is worse than letting an odd one reach the approver, who judges
+// whether it makes sense.
 export function findUnanswered(sections: Sections): Warning[] {
   const missing: Warning[] = [];
   const { timeline, pricing } = sections;
-  if (!timeline.includes(GAP_MARKER) && !timeline.match(DURATION) && !WHEN.test(timeline)) {
+  const hasTimeline = TIME_WORD.test(timeline) || NUMBER_AND_WORD.test(timeline) || NUMERIC_DATE.test(timeline);
+  if (!timeline.includes(GAP_MARKER) && !hasTimeline) {
     missing.push({ section: "timeline", message: "There is no clear timeline. Give a length or a date, such as 6 weeks." });
   }
-  if (!pricing.includes(GAP_MARKER) && !pricing.match(MONEY) && !readNumbers(pricing).some((amount) => amount >= 1000)) {
+  const hasPrice = pricing.match(MONEY) || OTHER_PRICE.test(pricing) || readNumbers(pricing).some((amount) => amount >= 1000);
+  if (!pricing.includes(GAP_MARKER) && !hasPrice) {
     missing.push({ section: "pricing", message: "There is no clear price. Give an amount, such as ₦500,000." });
   }
   return missing;
 }
-// Timelines without a number and unit together: "a month", "Q2", "15/03/2027", "the end of March".
-// Month names need their capital letter, because "may" is usually not the month.
-const WHEN = /\b(?:[Aa]n?|[Oo]ne|[Ff]ew|[Cc]ouple of)\s+(?:hour|day|week|month|year)|\bQ[1-4]\b|\b\d{1,4}[/-]\d{1,2}[/-]\d{2,4}\b|\b(?:January|February|March|April|May|June|July|August|September|October|November|December)\b/;
+// Any mention of time: "before q2", "a month", "by mid-march". "May" needs its capital letter,
+// because "may" is usually not the month.
+const TIME_WORD = /\b(?:[Hh]ours?|[Dd]ays?|[Ww]eeks?|[Ff]ortnights?|[Mm]onths?|[Qq]uarters?|[Yy]ears?|[Qq][1-4]|[Jj]an(?:uary)?|[Ff]eb(?:ruary)?|[Mm]arch|[Aa]pr(?:il)?|May|[Jj]une?|[Jj]uly?|[Aa]ug(?:ust)?|[Ss]ept?(?:ember)?|[Oo]ct(?:ober)?|[Nn]ov(?:ember)?|[Dd]ec(?:ember)?)\b/;
+const NUMBER_AND_WORD = /\d\s*[a-z]/i; // "3 sprints", "6wks"; a bare "1" has no word after it
+const NUMERIC_DATE = /\d{1,4}[/.-]\d{1,2}[/.-]\d{2,4}/;
+// Any other currency sign or code, and work that is deliberately free.
+const OTHER_PRICE = /\p{Sc}\s*\d|\b[A-Z]{3}\s*\d|\bfree of charge\b|\bno (?:charge|cost)\b/u;
 
 // Tells the approver what did not come from the original form: answers that were blank, and figures
 // a person typed later. Nobody has compared these with a source yet, so they deserve a closer look.
