@@ -7,7 +7,7 @@ import { AppHeader } from "@/components/app-header";
 import { StatusBadge } from "@/components/status-badge";
 import { SubmittedAnswers } from "@/components/submitted-answers";
 import { requirePageUser } from "@/lib/auth";
-import { figuresAddedByPeople, findFigureWarnings, findNameWarnings, type VersionFacts } from "@/lib/checks";
+import { figuresAddedByPeople, findFigureWarnings, findFormatWarnings, findMismatchWarnings, findNameWarnings, type VersionFacts } from "@/lib/checks";
 import { runDb } from "@/lib/db";
 import { loadProposal } from "@/lib/proposals";
 import { formatDate, formatWat } from "@/lib/time";
@@ -15,12 +15,8 @@ import { SECTION_KEYS, SECTION_TITLES } from "@/lib/types";
 import { ClientDetails } from "./client-details";
 import { SectionEditor } from "./section-editor";
 
-// Says plainly whether Claude or a person wrote each version. The person's name follows.
-const HOW = {
-  generated: "written by Claude, requested by",
-  regenerated: "rewritten by Claude, requested by",
-  edited: "edited by",
-};
+// Short labels for the history, so the team can tell AI text from a person's. Clients never see them.
+const HOW = { generated: "AI draft", regenerated: "AI rewrite", edited: "Edited" };
 
 type VersionRow = VersionFacts & { id: string; created_at: string; profiles: { full_name: string } | null };
 
@@ -52,6 +48,8 @@ export default async function ProposalPage({ params }: PageProps<"/proposals/[id
   const notesTrace = events?.find((event) => event.step === "supporting_material");
   const warnings = [
     ...findFigureWarnings(sections, intake, proposal.supporting_material, figuresAddedByPeople(versions)),
+    ...findFormatWarnings(sections),
+    ...findMismatchWarnings(sections, versions),
     ...findNameWarnings(sections, intake),
   ];
   const canEdit = user.role === "salesperson" && proposal.status === "draft";

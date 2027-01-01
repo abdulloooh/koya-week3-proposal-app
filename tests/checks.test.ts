@@ -1,7 +1,7 @@
 // tests/checks.test.ts — offline tests for the checks on Claude's work. Run with: npm test
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { alignGaps, figuresAddedByPeople, findFigureWarnings, findNameWarnings, isSameClient, keepUnansweredGaps, normaliseMarkers, traceSupportingDetails } from "../lib/checks.ts";
+import { alignGaps, figuresAddedByPeople, findFigureWarnings, findFormatWarnings, findMismatchWarnings, findNameWarnings, isSameClient, keepUnansweredGaps, normaliseMarkers, traceSupportingDetails } from "../lib/checks.ts";
 import type { Intake } from "../lib/fields.ts";
 import type { Gap, Sections } from "../lib/types.ts";
 import { newProposalSchema } from "../lib/validation.ts";
@@ -78,6 +78,25 @@ test("a rewrite cannot drop an unanswered question", () => {
   assert.equal(keepUnansweredGaps("pricing", [gap], [], "We will discuss this.", "Make it 2 sentences").length, 1);
   assert.equal(keepUnansweredGaps("pricing", [gap], [], "The price is ₦900,000.", "The price is ₦900,000").length, 0);
   assert.equal(keepUnansweredGaps("timeline", [gap], [], "4 weeks", "").length, 0);
+});
+test("badly placed commas and a missing currency are both reported", () => {
+  const messages = (pricing: string) => findFormatWarnings({ ...sections, pricing }).map((warning) => warning.message).join(" ");
+  assert.match(messages("The price is 2,00000."), /commas in "2,00000".*"2,00000" has no currency/);
+  assert.match(messages("The price is ₦2,00000."), /commas/);
+  assert.doesNotMatch(messages("The price is ₦2,00000."), /no currency/);
+  for (const fine of ["₦200,000", "₦200,000 to 300,000", "₦1,800,000 in 2027, due in 30 days", "1.5 million naira", "[NEEDS INPUT]"]) {
+    assert.equal(messages(fine), "", fine);
+  }
+});
+test("a section that still gives a replaced figure is pointed out", () => {
+  const version = (number: number, content: string) =>
+    ({ section_key: "timeline", version: number, content, change_type: "edited", instruction: null }) as const;
+  const now = { ...sections, introduction: "A four-week project.", deliverables: "Two weeks of support.", timeline: "6 weeks" };
+  const found = findMismatchWarnings(now, [version(2, "6 weeks"), version(1, "4 weeks")]);
+  assert.equal(found.length, 1);
+  assert.equal(found[0].section, "introduction");
+  assert.match(found[0].message, /still says "four-week", but Timeline now says "6 weeks"/);
+  assert.deepEqual(findMismatchWarnings({ ...now, introduction: "A 6 week project." }, [version(2, "6 weeks"), version(1, "4 weeks")]), []);
 });
 test("names in the text are compared with the current details", () => {
   const text = { ...sections, introduction: "Dear Zainab, thank you for telling us about Test Ltd." };

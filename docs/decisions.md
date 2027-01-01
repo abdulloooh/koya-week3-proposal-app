@@ -61,6 +61,9 @@ The first plan had no logins, and approvers typed their own name. That proved an
 | Code puts back a question that a rewrite dropped | "Make it shorter" could remove a missing-price marker and hide the problem. | An answer given in unusual words may need the marker removed by hand. |
 | One section is worked on at a time | Two saves from one tab would clash, because each save changes the revision. | Slightly slower for someone changing several sections. |
 | An old version is reused by opening it in the editor | The person sees the text before saving, and history only grows. | One more click than an instant restore. |
+| Code compares figures across all six sections after an edit | Changing the timeline can leave an old duration in the introduction. Plain code does this free and the same way every time. | It catches figures, not changes in meaning. |
+| Every version is kept, but five are shown | Nothing is lost, and a long history does not fill the page. | Very old versions take one more click. |
+| History says "AI draft", "AI rewrite" or "Edited" | The team can see what a person has checked. Clients never see it. | None. |
 
 ## Test failures and fixes
 
@@ -70,6 +73,7 @@ The first plan had no logins, and approvers typed their own name. That proved an
 - **1 Jan 2027, duplicate warning:** a section already marked as a gap also got a "figure is missing" warning. **Fix:** the warning is skipped when a gap covers the section, so real warnings stand out.
 - **1 Jan 2027, disappearing error:** after adding the duplicate prompt, editing any answer cleared every error message. **Root cause:** one line cleared all messages instead of only the prompt. Found by the browser test. **Fix:** only the duplicate prompt clears.
 - **1 Jan 2027, a test changed real data:** tests share the live database, and an older test expected saving to fail. Once saving worked, it changed a test proposal. **Lesson:** automated tests should use a separate database, which is the first thing to improve after this demo.
+- **1 Jan 2027, unreadable price accepted (found by hand):** "2,00000" with no currency was saved without a warning. **Root cause:** figures typed by a person were trusted completely, but trusted is not the same as readable. **Fix:** the page warns about misplaced commas and missing currency, whoever typed the figure.
 
 ## Reflection notes
 

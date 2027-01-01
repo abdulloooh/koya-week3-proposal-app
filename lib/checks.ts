@@ -154,6 +154,59 @@ export function findFigureWarnings(
   return warnings;
 }
 
+// Looks for numbers that are hard to read, such as "2,00000", and prices with no currency. A client
+// could not tell which amount was meant, whoever typed it.
+export function findFormatWarnings(sections: Sections): Warning[] {
+  const warnings: Warning[] = [];
+  for (const section of SECTION_KEYS) {
+    const text = sections[section];
+    const badCommas = (text.match(/\d[\d,]*\d/g) ?? []).filter((number) =>
+      number.includes(",") && number.replace(/,/g, "").length > 3 && !/^\d{1,3}(,\d{3})+$/.test(number));
+    for (const number of new Set(badCommas)) {
+      warnings.push({ section, message: `The commas in "${number}" look wrong. Check the amount.` });
+    }
+    if (section !== "pricing") continue;
+    // Take out amounts that have a currency, including both ends of "₦200,000 to 300,000".
+    const range = new RegExp(`(?:${MONEY.source})(?:\\s*(?:-|–|to)\\s*\\d[\\d,.]*)?`, "gi");
+    const rest = text.replace(range, " ").match(/\d[\d,]*(?:\.\d+)?(?:\s*(?:k|m|thousand|million)\b)?/gi) ?? [];
+    for (const amount of new Set(rest.map((found) => found.replace(/,$/, "")))) {
+      // Small numbers are usually not prices, and a plain number like 2027 is usually a year.
+      const isPrice = readNumbers(amount).some((value) => value >= 1000) && !/^(19|20)\d\d$/.test(amount);
+      if (isPrice) warnings.push({ section, message: `"${amount}" has no currency. Add one, such as ₦.` });
+    }
+  }
+  return warnings;
+}
+
+// Gives "4 weeks", "four weeks" and "4-week" the same label, so they can be compared.
+function labelFigure(figure: string): { kind: "time" | "money"; label: string } {
+  const unit = figure.toLowerCase().match(/(hour|day|week|month|year)s?$/)?.[1];
+  return { kind: unit ? "time" : "money", label: `${readNumbers(figure).join("-")} ${unit ?? "money"}` };
+}
+
+// An edit never changes another section, but the facts can stop matching. If a figure was replaced
+// in one section, point out any other section that still gives the old one.
+export function findMismatchWarnings(sections: Sections, versions: VersionFacts[]): Warning[] {
+  const warnings = new Map<string, Warning>(); // the key stops the same warning appearing twice
+  for (const changed of SECTION_KEYS) {
+    const now = figuresIn(sections[changed]).map((figure) => ({ figure, ...labelFigure(figure) }));
+    const past = versions.filter((version) => version.section_key === changed).flatMap((version) => figuresIn(version.content));
+    for (const { kind, label } of past.map(labelFigure)) {
+      const replacement = now.find((figure) => figure.kind === kind);
+      if (!replacement || now.some((figure) => figure.label === label)) continue; // not replaced
+      for (const section of SECTION_KEYS) {
+        const left = section !== changed && figuresIn(sections[section]).find((figure) => labelFigure(figure).label === label);
+        if (left) {
+          warnings.set(`${section} ${label} ${changed}`, {
+            section, message: `This still says "${left}", but ${SECTION_TITLES[changed]} now says "${replacement.figure}". Check that they agree.`,
+          });
+        }
+      }
+    }
+  }
+  return [...warnings.values()];
+}
+
 // Names live in the heading and inside the text. If a detail is corrected later, the text may still
 // use the old name, so point out any current name that no longer appears where it should.
 export function findNameWarnings(sections: Sections, intake: Intake): Warning[] {

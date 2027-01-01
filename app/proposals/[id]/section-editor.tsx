@@ -21,6 +21,7 @@ type Props = {
 };
 type Work = { key: SectionKey; mode: "edit" | "regenerate"; text: string; revision: number };
 
+const RECENT = 5; // how many versions show before "Show older versions"
 const button = "rounded-md border border-slate-300 px-3 py-1 text-sm hover:border-slate-500 disabled:opacity-50";
 const mainButton = "rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-60";
 
@@ -63,6 +64,29 @@ export function SectionEditor({ proposalId, revision, sections, canEdit, history
     const active = work?.key === key ? work : null;
     const saved = failures[key];
     const versions = history.filter((entry) => entry.section_key === key);
+    const showVersion = (entry: HistoryEntry) => {
+      const current = entry === versions[0]; // newest first
+      return (
+        <li key={entry.id}>
+          <p className="text-slate-600">
+            <span className="font-medium text-slate-900">Version {entry.version}{current && " (current)"}</span>: {entry.how}, {entry.who}, {entry.when}
+          </p>
+          {entry.instruction && <p className="text-slate-600">Instruction: {entry.instruction}</p>}
+          {!current && (
+            <details className="mt-1">
+              <summary className="cursor-pointer underline">Show text</summary>
+              <div className="mt-2 rounded-md bg-slate-50 p-3"><SectionText text={entry.content} /></div>
+              {canEdit && (
+                // Opens the old text in the editor. Saving adds a new version, so nothing is lost.
+                <button type="button" className={`${button} mt-2`} disabled={busy || work !== null} onClick={() => begin(key, "edit", entry.content)}>
+                  Edit from this version
+                </button>
+              )}
+            </details>
+          )}
+        </li>
+      );
+    };
     return (
       <section key={key} id={key} className="scroll-mt-4 pt-7">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -125,28 +149,14 @@ export function SectionEditor({ proposalId, revision, sections, canEdit, history
 
         <details className="mt-3 text-sm">
           <summary className="cursor-pointer text-slate-500">Version history ({versions.length})</summary>
-          <ol className="mt-2 space-y-3 border-l-2 border-slate-200 pl-4">
-            {versions.map((entry, position) => (
-              <li key={entry.id}>
-                <p className="text-slate-600">
-                  <span className="font-medium text-slate-900">Version {entry.version}{position === 0 && " (current)"}</span>: {entry.how} {entry.who}, {entry.when}
-                </p>
-                {entry.instruction && <p className="text-slate-600">Instruction: {entry.instruction}</p>}
-                {position > 0 && (
-                  <details className="mt-1">
-                    <summary className="cursor-pointer underline">Show text</summary>
-                    <div className="mt-2 rounded-md bg-slate-50 p-3"><SectionText text={entry.content} /></div>
-                    {canEdit && (
-                      // Opens the old text in the editor. Saving adds a new version, so nothing is lost.
-                      <button type="button" className={`${button} mt-2`} disabled={busy || work !== null} onClick={() => begin(key, "edit", entry.content)}>
-                        Edit from this version
-                      </button>
-                    )}
-                  </details>
-                )}
-              </li>
-            ))}
-          </ol>
+          <ol className="mt-2 space-y-3 border-l-2 border-slate-200 pl-4">{versions.slice(0, RECENT).map(showVersion)}</ol>
+          {/* Every version is kept, but a long list stays out of the way until someone asks. */}
+          {versions.length > RECENT && (
+            <details className="mt-3">
+              <summary className="cursor-pointer underline">Show older versions ({versions.length - RECENT})</summary>
+              <ol className="mt-2 space-y-3 border-l-2 border-slate-200 pl-4">{versions.slice(RECENT).map(showVersion)}</ol>
+            </details>
+          )}
         </details>
       </section>
     );
