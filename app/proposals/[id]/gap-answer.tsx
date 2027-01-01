@@ -33,7 +33,9 @@ export function GapAnswer({ proposalId, revision, section, position, label, cont
       });
       const result = await response.json();
       if (!result.ok) setError(result.message); // the typed answer stays in the box
-      startRefresh(() => router.refresh()); // once saved, this box disappears with its question
+      // Once saved, this box disappears with its question. After an unclear answer (400) nothing has
+      // changed, so there is nothing to load and the button is ready again at once.
+      if (response.status !== 400) startRefresh(() => router.refresh());
     } catch {
       setError("The connection was lost. Refresh the page to see whether the answer was saved before trying again.");
     }

@@ -153,8 +153,8 @@ export default async function ProposalPage({ params }: PageProps<"/proposals/[id
         <Messages approvals={approvals} />
         {deciding && additions.blank.length + additions.typed.length > 0 && (
           <section className="mt-4 rounded-lg border border-slate-300 bg-white p-4 text-sm">
-            <h2 className="font-semibold">Added after the form was sent</h2>
-            <p className="mt-1 text-slate-600">These have no source in the original answers, so check them with the salesperson.</p>
+            <h2 className="font-semibold">Filled in by the salesperson after the form</h2>
+            <p className="mt-1 text-slate-600">These were not in the original answers. Check that they look right before you decide.</p>
             <ul className="mt-2 list-disc space-y-1 pl-5">
               {additions.blank.length > 0 && <li>Left blank on the form: {additions.blank.join(", ")}</li>}
               {additions.typed.map(({ section, figure }) => (

@@ -11,6 +11,6 @@ test("steps read as plain words, and an attempt never reads as done", () => {
 });
 test("sections and versions are named properly, and other messages stay the same", () => {
   assert.equal(plainMessage("Section edited: proposed_solution (version 6)"), "Proposed Solution, Version 6");
-  assert.equal(plainMessage("Proposal approved at revision 3"), "Proposal approved, Revision 3");
+  assert.equal(plainMessage("Proposal approved at revision 3"), "Proposal approved");
   assert.equal(plainMessage("The PDF was created"), "The PDF was created");
 });

@@ -30,7 +30,7 @@ export function plainMessage(message: string): string {
     .replace(new RegExp(`^Section (?:edited|regenerated): (${keys}) \\(version (\\d+)\\)$`), (_, key, version) => `${SECTION_TITLES[key as keyof typeof SECTION_TITLES]}, Version ${version}`)
     .replace(new RegExp(`^Claude request started: rewrite (${keys})$`), (_, key) => `Asked to rewrite ${SECTION_TITLES[key as keyof typeof SECTION_TITLES]}`)
     .replace("Claude request started: full proposal", "Asked to write a full proposal")
-    .replace(/^(Proposal \w+) at revision (\d+)$/, "$1, Revision $2")
+    .replace(/^(Proposal \w+) at revision \d+$/, "$1") // an internal number that means nothing to readers
     .replace("Alert emailed to the team: ", "About: ")
     .replace(/"(pending_approval)"/, '"pending approval"');
 }

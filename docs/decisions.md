@@ -98,6 +98,8 @@ The first plan had no logins, and approvers typed their own name. That proved an
 | Each missing detail has its own box | The salesperson answers the question where it is asked. Plain code puts the answer where the marker was, so it is free and changes nothing else. | If Claude's questions and markers don't line up, the section must be edited by hand. |
 | One part of a proposal is changed at a time | Submitting while a section is open could leave typed text behind. | Finish or cancel an edit before submitting. |
 | Sign-ins are hidden from the activity log at first | They outnumbered the real work. They are one click away. | None. |
+| The PDF tries a slightly smaller layout before using a second page | Most proposals spilled only a few lines, leaving page 2 almost empty. | Making a PDF takes a little longer, still about a second. |
+| The server runs in Dublin | The database is in Ireland. The server was in Washington by default, so every step crossed the Atlantic several times. | One region only, so an outage there stops the app. |
 
 ### What counts as a price or timeline
 
