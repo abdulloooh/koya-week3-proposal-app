@@ -26,6 +26,7 @@ import { ApprovalPanel } from "./approval-panel";
 import { ClientDetails } from "./client-details";
 import { DeliveryPanel } from "./delivery-panel";
 import { SectionEditor } from "./section-editor";
+import { WorkLock } from "./work-lock";
 
 // Shown before the person's name, so the team can tell AI text from a person's. Clients never see it.
 const HOW = { generated: "AI draft, requested by", regenerated: "AI rewrite, requested by", edited: "Edited by" };
@@ -119,6 +120,7 @@ export default async function ProposalPage({ params }: PageProps<"/proposals/[id
             <p className="mt-1 text-slate-600">Last updated {formatWat(proposal.updated_at)}</p>
           </div>
         </div>
+        <WorkLock>
         {canEdit && <ClientDetails proposalId={id} revision={proposal.revision} intake={intake} />}
 
         <ApprovalPanel
@@ -211,6 +213,7 @@ export default async function ProposalPage({ params }: PageProps<"/proposals/[id
             )}
           />
         </article>
+        </WorkLock>
         <SubmittedAnswers intake={intake} notes={proposal.supporting_material} notesUsed={notesTrace?.message.replace("Supporting notes used in: ", "")} />
         <ApprovalHistory approvals={approvals} />
         <ActivityLog events={events} />

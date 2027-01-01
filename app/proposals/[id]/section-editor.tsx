@@ -8,6 +8,7 @@ import { useState, useTransition } from "react";
 import { SectionText } from "@/components/section-text";
 import { SECTION_KEYS, SECTION_TITLES, type SectionKey, type Sections } from "@/lib/types";
 import { INSTRUCTION_MAX, SECTION_MAX } from "@/lib/validation";
+import { useWorkLock } from "./work-lock";
 
 export type HistoryEntry = {
   id: string; section_key: SectionKey; version: number; content: string; how: string;
@@ -32,6 +33,8 @@ export function SectionEditor({ proposalId, revision, sections, canEdit, history
   const [sending, setSending] = useState(false);
   const [refreshing, startRefresh] = useTransition(); // true until the saved data is on screen
   const busy = sending || refreshing;
+  const waiting = useWorkLock(work !== null || busy); // another part of the page is saving
+  const unavailable = busy || waiting || work !== null;
 
   // Remember the revision seen when work starts, so the server can spot an out-of-date save.
   const begin = (key: SectionKey, mode: Work["mode"], text: string) => {
@@ -51,9 +54,13 @@ export function SectionEditor({ proposalId, revision, sections, canEdit, history
         body: JSON.stringify({ revision: job.revision, [editing ? "content" : "instruction"]: job.text }),
       });
       const result = await response.json();
-      if (result.ok) setWork(null);
-      else setError({ key: job.key, message: result.message });
-      startRefresh(() => router.refresh()); // load the saved text, or the saved failure
+      if (!result.ok) setError({ key: job.key, message: result.message });
+      // Load the saved text, or the saved failure. Closing the editor in the same step means it stays
+      // open, saying "Saving…", until the new text is ready. The old text never shows in between.
+      startRefresh(() => {
+        if (result.ok) setWork(null);
+        router.refresh();
+      });
     } catch {
       setError({ key: job.key, message: "The connection was lost. Refresh the page to see whether the change was saved before trying again." });
     }
@@ -78,7 +85,7 @@ export function SectionEditor({ proposalId, revision, sections, canEdit, history
               <div className="mt-2 rounded-md bg-slate-50 p-3"><SectionText text={entry.content} /></div>
               {canEdit && (
                 // Opens the old text in the editor. Saving adds a new version, so nothing is lost.
-                <button type="button" className={`${button} mt-2`} disabled={busy || work !== null} onClick={() => begin(key, "edit", entry.content)}>
+                <button type="button" className={`${button} mt-2`} disabled={unavailable} onClick={() => begin(key, "edit", entry.content)}>
                   Edit from this version
                 </button>
               )}
@@ -93,8 +100,8 @@ export function SectionEditor({ proposalId, revision, sections, canEdit, history
           <h2 className="text-lg font-semibold">{index + 1}. {SECTION_TITLES[key]}</h2>
           {canEdit && !active && (
             <div className="flex gap-2">
-              <button type="button" className={button} disabled={busy || work !== null} onClick={() => begin(key, "edit", sections[key])}>Edit</button>
-              <button type="button" className={button} disabled={busy || work !== null} onClick={() => begin(key, "regenerate", "")}>Regenerate</button>
+              <button type="button" className={button} disabled={unavailable} onClick={() => begin(key, "edit", sections[key])}>Edit</button>
+              <button type="button" className={button} disabled={unavailable} onClick={() => begin(key, "regenerate", "")}>Regenerate</button>
             </div>
           )}
         </div>
@@ -105,7 +112,7 @@ export function SectionEditor({ proposalId, revision, sections, canEdit, history
             <p>{saved.message}</p>
             <p className="mt-1 text-xs">Failed {saved.when}{saved.instruction && `. Instruction: "${saved.instruction}"`}</p>
             {canEdit && (
-              <button type="button" disabled={busy} className="mt-2 font-medium underline disabled:opacity-50"
+              <button type="button" disabled={busy || waiting} className="mt-2 font-medium underline disabled:opacity-50"
                 onClick={() => send({ key, mode: "regenerate", text: saved.instruction, revision })}>
                 Retry
               </button>

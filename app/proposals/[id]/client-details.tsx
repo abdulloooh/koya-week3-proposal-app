@@ -2,15 +2,19 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useState, useTransition, type FormEvent } from "react";
 import { CLIENT_DETAIL_KEYS, FIELD_LIST, type Intake } from "@/lib/fields";
+import { useWorkLock } from "./work-lock";
 
 export function ClientDetails({ proposalId, revision, intake }: { proposalId: string; revision: number; intake: Intake }) {
   const router = useRouter();
   const [values, setValues] = useState<Record<string, string> | null>(null); // null = form closed
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [failure, setFailure] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [refreshing, startRefresh] = useTransition(); // true until the saved details are on screen
+  const busy = sending || refreshing;
+  const waiting = useWorkLock(values !== null || busy); // a section is open or saving
 
   function open() {
     // Start from what is saved now, not from an earlier cancelled edit.
@@ -21,7 +25,7 @@ export function ClientDetails({ proposalId, revision, intake }: { proposalId: st
 
   async function save(event: FormEvent) {
     event.preventDefault();
-    setBusy(true);
+    setSending(true);
     setErrors({});
     setFailure("");
     try {
@@ -33,8 +37,10 @@ export function ClientDetails({ proposalId, revision, intake }: { proposalId: st
       });
       const result = await response.json();
       if (result.ok) {
-        setValues(null);
-        router.refresh(); // reload the saved data from the server
+        startRefresh(() => { // the form closes when the new details are ready
+          setValues(null);
+          router.refresh();
+        });
       } else {
         setErrors(result.fields ?? {});
         setFailure(result.message);
@@ -42,11 +48,11 @@ export function ClientDetails({ proposalId, revision, intake }: { proposalId: st
     } catch {
       setFailure("The connection was lost. Your changes are still here, so try again.");
     }
-    setBusy(false);
+    setSending(false);
   }
 
   if (!values) {
-    return <button type="button" onClick={open} className="mt-3 rounded-md border border-slate-400 bg-white px-3 py-1.5 text-sm font-medium hover:border-slate-700">Edit client details</button>;
+    return <button type="button" onClick={open} disabled={waiting} className="mt-3 rounded-md border border-slate-400 bg-white px-3 py-1.5 text-sm font-medium hover:border-slate-700 disabled:opacity-50">Edit client details</button>;
   }
   return (
     <form onSubmit={save} noValidate className="mt-4 rounded-lg border border-slate-300 bg-white p-4">

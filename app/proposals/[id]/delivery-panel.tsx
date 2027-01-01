@@ -31,8 +31,11 @@ export function DeliveryPanel({ proposalId, sent, canSend, email, intended, actu
     try {
       const response = await fetch(`/api/proposals/${proposalId}/send`, { method: "POST" });
       const result = await response.json();
-      if (!result.saved) setNotice({ ok: result.ok, message: result.message });
-      startRefresh(() => router.refresh());
+      // Together, so "accepted" never shows above a button that still offers to send.
+      startRefresh(() => {
+        if (!result.saved) setNotice({ ok: result.ok, message: result.message });
+        router.refresh();
+      });
     } catch {
       setNotice({ ok: false, message: "The connection was lost, so the result is unknown. Refresh the page before trying again. A retry can't send a second copy." });
     }

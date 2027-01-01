@@ -7,6 +7,7 @@ import { useState, useTransition } from "react";
 import { useSavedNote } from "@/lib/saved-note";
 import type { StatusAction } from "@/lib/transitions";
 import { NOTE_MAX } from "@/lib/validation";
+import { useWorkLock } from "./work-lock";
 
 type Props = {
   proposalId: string; userId: string; revision: number; actions: StatusAction[];
@@ -19,22 +20,29 @@ const LABELS: Record<StatusAction, string> = {
   submit: "Submit for approval", withdraw: "Withdraw to make changes", approve: "Approve",
   reject: "Reject", revise: "Revise", reopen: "Reopen for editing",
 };
+// What the button says from the click until the new status is on screen.
+const DOING: Record<StatusAction, string> = {
+  submit: "Submitting…", withdraw: "Withdrawing…", approve: "Approving…", reject: "Rejecting…", revise: "Opening…", reopen: "Reopening…",
+};
 const MAIN: StatusAction[] = ["submit", "approve", "revise"];
 
 export function ApprovalPanel({ proposalId, userId, revision, actions, mustFix, failure, info }: Props) {
   const router = useRouter();
   const [note, setNote] = useSavedNote(userId, proposalId); // survives a refusal or a refresh
   const [error, setError] = useState("");
-  const [sending, setSending] = useState<StatusAction | null>(null);
+  const [clicked, setClicked] = useState<StatusAction | null>(null);
+  const [sending, setSending] = useState(false);
   const [refreshing, startRefresh] = useTransition(); // true until the new status is on screen
-  const busy = sending !== null || refreshing;
+  const busy = sending || refreshing;
+  const waiting = useWorkLock(busy); // a section is open or saving
   const deciding = actions.includes("approve");
   const submitting = actions.includes("submit");
 
   async function send(action: StatusAction) {
     setError("");
     if (action === "reject" && note.trim() === "") return setError("Add a note explaining why the proposal is rejected.");
-    setSending(action);
+    setClicked(action);
+    setSending(true);
     try {
       const response = await fetch(`/api/proposals/${proposalId}/status`, {
         method: "POST",
@@ -44,12 +52,14 @@ export function ApprovalPanel({ proposalId, userId, revision, actions, mustFix, 
       });
       const result = await response.json();
       if (!result.ok) setError(result.saved ? "" : result.message); // a saved failure shows on the page
-      else if (deciding || submitting) setNote(""); // it is saved with the step now
-      startRefresh(() => router.refresh());
+      startRefresh(() => {
+        if (result.ok && (deciding || submitting)) setNote(""); // it is saved with the step now
+        router.refresh();
+      });
     } catch {
       setError("The connection was lost. Refresh the page to see the current status before trying again.");
     }
-    setSending(null);
+    setSending(false);
   }
 
   return (
@@ -61,6 +71,9 @@ export function ApprovalPanel({ proposalId, userId, revision, actions, mustFix, 
         <p className="mt-2 text-sm text-amber-800">
           Fill in the {mustFix === 1 ? "item" : `${mustFix} items`} under &quot;Needs your input&quot; before submitting.
         </p>
+      )}
+      {submitting && mustFix === 0 && waiting && (
+        <p className="mt-2 text-sm text-amber-800">Save or cancel the change you are making below before submitting.</p>
       )}
       {(deciding || submitting) && (
         <label className="mt-3 block text-sm font-medium">
@@ -87,10 +100,10 @@ export function ApprovalPanel({ proposalId, userId, revision, actions, mustFix, 
         <div className="mt-3 flex flex-wrap gap-3">
           {actions.map((action) => (
             <button key={action} type="button" onClick={() => send(action)}
-              disabled={busy || (action === "submit" && mustFix > 0)}
+              disabled={busy || (action === "submit" && (mustFix > 0 || waiting))}
               className={`rounded-md px-4 py-2 text-sm font-medium disabled:opacity-50 ${
                 MAIN.includes(action) ? "bg-slate-900 text-white" : "border border-slate-300 hover:border-slate-500"}`}>
-              {sending === action ? "Saving…" : LABELS[action]}
+              {busy && clicked === action ? DOING[action] : LABELS[action]}
             </button>
           ))}
         </div>
