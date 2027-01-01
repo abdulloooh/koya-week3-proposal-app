@@ -129,6 +129,7 @@ Any section that still contains `[NEEDS INPUT]` is blocked too.
 | The overview has two pages, not one | It now says how to use the app and what to do when something fails. One page would need tiny text. | Slightly longer to read. |
 | The salesperson is emailed the decision | A rejection could sit unnoticed until someone opened the app. Added on the last day because it runs after the decision is saved, so it cannot affect the approval itself. | The approver waits about a second longer. If the email fails, they are asked to tell the salesperson themselves. |
 | The whole app can ask Claude at most 60 times an hour | Protects the budget from a mistake or misuse. Every attempt counts, including a failed one. | Everyone shares the limit, so one busy person could use it up. A bigger team would need a limit for each person. |
+| Only three form answers are required: client name, company and needs | After a call, the price or timeline may not be known yet, or may be only in the notes, where Claude can find it. A required box invites "TBC", which hides the gap. A blank is marked and must be answered before approval. | The salesperson may get questions later that the form could have asked first. |
 | Different greetings were left as they are | Claude greets some clients by first name and others by full name. Both are polite, and the salesperson can edit it. Changing the prompt this late could break something that works. | Proposals are not fully consistent. |
 
 ### Left for later
