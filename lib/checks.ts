@@ -57,7 +57,7 @@ export function alignGaps(
       if (all.some((gap) => gap.field === field.key)) continue;
       all.push({
         section: field.section, field: field.key, kind: "missing",
-        question: `What is the ${field.label.toLowerCase()}?`,
+        question: `Please give the ${field.label.toLowerCase()}.`,
       });
     }
   }

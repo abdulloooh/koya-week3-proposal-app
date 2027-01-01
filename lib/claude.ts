@@ -45,13 +45,15 @@ Supporting material
 
 Style
 - Clear, warm, professional British English. Short paragraphs. Write to the client as "you" and Koya Talent as "we".
+- State each fact once in a section. Do not say the same thing again in other words.
+- Deliverables are commitments, so state them plainly ("We will provide receipts in Yoruba"), not tentatively ("you would receive", "we could include"). This applies only to deliverables that were supplied; anything missing still gets the marker.
 - Plain text only. The only formatting allowed is lines starting with "- " for bullets and the "### " lines named in the section guide. Do not repeat the section title; the page adds it.`;
 
 // What belongs in each section.
 const SECTION_GUIDE: Record<SectionKey, string> = {
-  introduction: "thank the client for the conversation, state their needs, and say what the project aims to achieve.",
+  introduction: "greet the client by name, thank them for the conversation, state their needs once, and end with what the project aims to achieve. Describe the aim as the result they want, not as the same problem again.",
   proposed_solution: 'start with the line "### Project Scope", then the scope; then the line "### Recommended Approach", then how we propose to do the work.',
-  deliverables: "a short opening line, then a bullet list of what the client receives.",
+  deliverables: 'the line "We will provide:", then a bullet list of what the client receives. Each bullet is a different item.',
   timeline: "the proposed duration, and phases only if they were supplied.",
   pricing: "the supplied price, described as an estimate, and a sentence saying scope and pricing can be adjusted together if needs change.",
   next_steps: `if the client is happy, we send an agreement to formalise the work, and they can contact us with questions. End with "Warm regards," then the salesperson's name, then "Koya Talent", each on its own line.`,
