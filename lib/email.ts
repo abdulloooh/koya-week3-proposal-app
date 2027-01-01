@@ -33,11 +33,13 @@ async function sendEmail(message: { subject: string; text: string }): Promise<Em
 }
 
 // Tells the approver that something is waiting. Plain text, so nothing typed can act as HTML.
-export async function sendApprovalAlert(proposal: { id: string; companyName: string; submittedBy: string }): Promise<EmailResult> {
+export async function sendApprovalAlert(proposal: { id: string; companyName: string; submittedBy: string; hasMessage: boolean }): Promise<EmailResult> {
   return sendEmail({
     subject: `Approval needed: proposal for ${proposal.companyName.replace(/\s+/g, " ")}`,
     text: [
       `${proposal.submittedBy} submitted a proposal for ${proposal.companyName}. It needs your decision before it can go to the client.`,
+      // The message itself stays in the app, because it may mention private details.
+      ...(proposal.hasMessage ? [`${proposal.submittedBy} left you a message in the app.`] : []),
       `Review it here: ${getAppUrl()}/proposals/${proposal.id}`,
       "You will need to sign in as an approver.",
     ].join("\n\n"),

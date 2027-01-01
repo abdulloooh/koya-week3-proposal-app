@@ -74,6 +74,10 @@ The first plan had no logins, and approvers typed their own name. That proved an
 | The approver sees blank answers and typed figures | Those have no source in the form, and the app cannot tell a wrong price from a right one. | Figures only; other typed text is in the version history. |
 | The decision is made on the proposal page, not in the list | Nobody can approve without opening the text. | One more click. |
 | A failed alert email does not undo the submission | The proposal really is waiting. The page warns the salesperson, and the count comes from the database, not from email. | The approver must check the app or be told. |
+| Messages travel with approval steps instead of a separate chat | Each message belongs to a submission or decision, so the reason and the outcome stay together. | Replying to a rejection takes two clicks: Revise, then submit with a message. |
+| A section with no price or timeline blocks submission | A deleted answer is as unfinished as a marked gap. | A proposal cannot say only "price to be agreed". |
+| Both roles see the full activity log | The brief asks for failures that are clear enough to debug. Sharing the log inside the team makes each step easy to explain. Clients never see it. | The approver sees more detail than they need, so it stays collapsed. |
+| An unsent note is kept in the approver's browser | If the proposal changes before they click, they should not have to type it again. | It does not follow them to another device. |
 | Warnings do not block submission, but gaps do | A gap is known to be unfinished. A warning can be a false alarm, so a person decides. | A careless team could ignore warnings. |
 
 ## Test failures and fixes
@@ -85,6 +89,8 @@ The first plan had no logins, and approvers typed their own name. That proved an
 - **1 Jan 2027, disappearing error:** after adding the duplicate prompt, editing any answer cleared every error message. **Root cause:** one line cleared all messages instead of only the prompt. Found by the browser test. **Fix:** only the duplicate prompt clears.
 - **1 Jan 2027, a test changed real data:** tests share the live database, and an older test expected saving to fail. Once saving worked, it changed a test proposal. **Lesson:** automated tests should use a separate database, which is the first thing to improve after this demo.
 - **1 Jan 2027, unreadable price accepted (found by hand):** "2,00000" with no currency was saved without a warning. **Root cause:** figures typed by a person were trusted completely, but trusted is not the same as readable. **Fix:** the page warns about misplaced commas and missing currency, whoever typed the figure.
+- **1 Jan 2027, confusing refusal (found by hand):** approving a proposal that had just been withdrawn said only that the action was "not allowed while the proposal is draft". **Root cause:** the message described the database's state, not what happened to the person. **Fix:** it now names who acted first and when, and keeps the typed note.
+- **1 Jan 2027, deleted timeline could be submitted (found by hand):** deleting [NEEDS INPUT] without answering removed the blocker and left only a warning. **Root cause:** the block looked for the marker, not for the answer. **Fix:** a section with no price or no timeline now blocks submission.
 
 ## Reflection notes
 

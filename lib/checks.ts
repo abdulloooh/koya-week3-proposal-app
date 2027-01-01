@@ -92,7 +92,8 @@ export function readNumbers(text: string): number[] {
 }
 
 // Money: a currency sign or code next to a number. Time: a number next to a unit such as "weeks".
-const MONEY = /(?:₦|\$|£|€|\bngn|\busd|\bgbp|\beur)\s*\d[\d,.]*(?:\s*(?:k|m|thousand|million)\b)?|\d[\d,.]*(?:\s*(?:k|m|thousand|million))?\s*(?:naira|dollars|pounds|euros|ngn|usd|gbp|eur)\b/gi;
+// People often type # for naira. It counts only before an amount, so "#1 priority" is not a price.
+const MONEY = /(?:₦|#(?=\s*(?:\d{1,3},\d|\d{4}|\d+(?:\.\d+)?\s*[km]\b))|\$|£|€|\bngn|\busd|\bgbp|\beur)\s*\d[\d,.]*(?:\s*(?:k|m|thousand|million)\b)?|\d[\d,.]*(?:\s*(?:k|m|thousand|million))?\s*(?:naira|dollars|pounds|euros|ngn|usd|gbp|eur)\b/gi;
 const DURATION = /\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?:\s*(?:-|–|to)\s*(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve))?[\s-]*(?:working |business )?(?:hour|day|week|month|year)s?\b/gi;
 
 const figuresIn = (text: string) => [...(text.match(MONEY) ?? []), ...(text.match(DURATION) ?? [])].map((figure) => figure.trim().replace(/[.,]+$/, "")); // drop a full stop that ends the sentence
@@ -140,11 +141,7 @@ export function findFigureWarnings(
     // A marker means a gap already asks about this section, so a second warning would be noise.
     if (sections[section].includes(GAP_MARKER)) continue;
     const used = new Set(readNumbers(sections[section]));
-    // Blank on the form and still no figure: someone may have deleted the marker without answering.
-    if (answer === "" && used.size === 0) {
-      warnings.push({ section, message: `No ${section === "pricing" ? "price" : "timeline"} was ever supplied, and this section does not give one.` });
-      continue;
-    }
+    if (used.size === 0) continue; // findUnanswered below handles a section with no figure at all
     // A person replaced the original figure on purpose, for example to settle a conflict.
     if (addedByPeople.some((number) => used.has(number))) continue;
     if (readNumbers(answer).some((number) => !used.has(number))) {
@@ -153,6 +150,20 @@ export function findFigureWarnings(
   }
   return warnings;
 }
+
+// A price or timeline can disappear without leaving a marker, for example when someone deletes it in
+// an edit. The proposal is then just as unfinished as one with a gap, so this blocks submission.
+export function findUnanswered(sections: Sections): Warning[] {
+  const missing: Warning[] = [];
+  const unanswered = (section: SectionKey) => !sections[section].includes(GAP_MARKER) && readNumbers(sections[section]).length === 0;
+  if (unanswered("timeline") && !MONTH.test(sections.timeline)) {
+    missing.push({ section: "timeline", message: "This section gives no timeline. Add one, such as 6 weeks." });
+  }
+  if (unanswered("pricing")) missing.push({ section: "pricing", message: "This section gives no price. Add one, such as ₦500,000." });
+  return missing;
+}
+// "Ready by the end of March" is a timeline too. Capital letters matter: "may" is usually not May.
+const MONTH = /\b(January|February|March|April|May|June|July|August|September|October|November|December)\b/;
 
 // Tells the approver what did not come from the original form: answers that were blank, and figures
 // a person typed later. Nobody has compared these with a source yet, so they deserve a closer look.

@@ -1,7 +1,7 @@
 // tests/checks.test.ts — offline tests for the checks on Claude's work. Run with: npm test
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { alignGaps, figuresAddedByPeople, findFigureWarnings, findFormatWarnings, findLaterAdditions, findMismatchWarnings, findNameWarnings, isSameClient, keepUnansweredGaps, normaliseMarkers, traceSupportingDetails } from "../lib/checks.ts";
+import { alignGaps, figuresAddedByPeople, findFigureWarnings, findFormatWarnings, findLaterAdditions, findMismatchWarnings, findNameWarnings, findUnanswered, isSameClient, keepUnansweredGaps, normaliseMarkers, traceSupportingDetails } from "../lib/checks.ts";
 import type { Intake } from "../lib/fields.ts";
 import type { Gap, Sections } from "../lib/types.ts";
 import { newProposalSchema } from "../lib/validation.ts";
@@ -32,7 +32,7 @@ test("a figure found only in the notes is accepted", () => {
   assert.equal(findFigureWarnings(changed, intake, "Calls for six weeks").length, 0);
 });
 test("a supplied price that was left out is flagged", () => {
-  assert.equal(findFigureWarnings({ ...sections, pricing: "To be agreed" }, intake, "")[0].section, "pricing");
+  assert.equal(findFigureWarnings({ ...sections, pricing: "₦900,000" }, { ...intake, estimated_pricing: "₦900,000 or ₦1.8m" }, "")[0].section, "pricing");
 });
 test("no second warning when a gap already covers the missing figure", () => {
   assert.deepEqual(findFigureWarnings({ ...sections, pricing: "The price is [NEEDS INPUT]." }, intake, ""), []);
@@ -66,9 +66,18 @@ test("a price given in an instruction is trusted, but ordinary numbers in it are
   const version = { ...priceV1, version: 2, change_type: "regenerated", instruction: "Use 2 paragraphs and ₦3,000,000" } as const;
   assert.deepEqual(figuresAddedByPeople([priceV1, version]), [3000000]);
 });
-test("deleting the marker without giving a price still warns", () => {
-  const found = findFigureWarnings({ ...sections, pricing: "We will agree this later." }, blankPrice, "");
-  assert.match(found[0].message, /No price was ever supplied/);
+test("a deleted price or timeline counts as unanswered, whatever the form said", () => {
+  const missing = (changed: Partial<Sections>) => findUnanswered({ ...sections, ...changed }).map((item) => item.section);
+  assert.deepEqual(missing({ timeline: "The proposed timeline for this work is", pricing: "To be agreed" }), ["timeline", "pricing"]);
+  assert.deepEqual(missing({ timeline: "Ready by the end of March" }), []);
+  assert.deepEqual(missing({ pricing: "The price is [NEEDS INPUT]." }), []); // already listed as a question
+  assert.deepEqual(missing({}), []);
+});
+test("# before an amount counts as naira, but #1 is not a price", () => {
+  const formats = (pricing: string) => findFormatWarnings({ ...sections, pricing }).length;
+  for (const price of ["#3,000,000", "# 3,000,000.", "#300000", "#3m", "#200,000 to 300,000"]) assert.equal(formats(price), 0, price);
+  assert.equal(formats("3,000,000"), 1);
+  assert.deepEqual(findFigureWarnings({ ...sections, introduction: "Your #1 priority" }, intake, ""), []);
 });
 test("choosing a different price by hand is not reported as a missing figure", () => {
   assert.deepEqual(findFigureWarnings({ ...sections, pricing: "₦2,400,000" }, intake, "", [2400000]), []);

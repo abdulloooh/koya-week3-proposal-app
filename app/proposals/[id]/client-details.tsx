@@ -46,7 +46,7 @@ export function ClientDetails({ proposalId, revision, intake }: { proposalId: st
   }
 
   if (!values) {
-    return <button type="button" onClick={open} className="mt-2 text-sm font-medium underline">Edit client details</button>;
+    return <button type="button" onClick={open} className="mt-3 rounded-md border border-slate-400 bg-white px-3 py-1.5 text-sm font-medium hover:border-slate-700">Edit client details</button>;
   }
   return (
     <form onSubmit={save} noValidate className="mt-4 rounded-lg border border-slate-300 bg-white p-4">

@@ -3,10 +3,12 @@
 // one locked step, so a double click or an old tab cannot skip anything.
 import { z } from "zod";
 import { requireApiUser } from "@/lib/auth";
+import { findUnanswered } from "@/lib/checks";
 import { runDb } from "@/lib/db";
 import { sendApprovalAlert } from "@/lib/email";
 import { logEvent } from "@/lib/events";
 import { loadProposal } from "@/lib/proposals";
+import { explainRefusal, type ApprovalStep } from "@/lib/status-text";
 import { TRANSITIONS } from "@/lib/transitions";
 import { statusChangeSchema } from "@/lib/validation";
 
@@ -41,6 +43,14 @@ export async function POST(request: Request, { params }: RouteContext<"/api/prop
     return reply(409, message);
   }
 
+  // A deleted price or timeline leaves no marker for the database to find, so it is checked here.
+  const unanswered = action === "submit" && loaded.data.status === "draft" ? findUnanswered(loaded.data.sections) : [];
+  if (unanswered.length > 0) {
+    const message = `The proposal has no ${unanswered.map((item) => item.section === "pricing" ? "price" : "timeline").join(" and no ")}. Add it before submitting.`;
+    await logEvent({ proposalId: id, actorId: user.id, step: "submit", status: "blocked", message, errorMessage: "no_figure" });
+    return reply(409, message);
+  }
+
   const saved = await runDb<{ ok: boolean; code?: string; message?: string }>("changing the status", (db) =>
     db.rpc("change_proposal_status", {
       p_proposal_id: id, p_actor_id: user.id, p_expected_revision: input.data.revision, p_action: action, p_note: input.data.note,
@@ -51,11 +61,18 @@ export async function POST(request: Request, { params }: RouteContext<"/api/prop
     await recordApprovalFailure(id, user.id, action, message, saved.error);
     return reply(503, message);
   }
+  if (saved.data.code === "wrong_status" || saved.data.code === "stale") {
+    // Someone else acted first. Say who did what, instead of only naming the current status.
+    const last = await runDb<ApprovalStep | null>("loading the last approval step", (db) =>
+      db.from("approvals").select("decision, created_at, profiles(full_name)").eq("proposal_id", id)
+        .order("seq", { ascending: false }).limit(1).maybeSingle<ApprovalStep>());
+    if (last.ok && last.data) return reply(409, explainRefusal(action, saved.data.code, last.data));
+  }
   if (!saved.data.ok) return reply(STATUS[saved.data.code ?? ""] ?? 409, saved.data.message ?? "The status was not changed.");
 
   if (action === "submit") {
     // The proposal is already waiting, so a failed alert must not undo that. It is only reported.
-    const alert = await sendApprovalAlert({ id, companyName: intake.company_name, submittedBy: user.full_name });
+    const alert = await sendApprovalAlert({ id, companyName: intake.company_name, submittedBy: user.full_name, hasMessage: input.data.note !== "" });
     if (alert.ok) {
       await logEvent({ proposalId: id, actorId: user.id, step: "approval_alert", status: "success", message: "The approver was emailed" });
     } else {

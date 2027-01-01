@@ -45,6 +45,7 @@ lib/
 supabase-setup.sql                 # first database setup
 supabase-migration-002-logins.sql  # adds logins, roles and who did what; run second
 supabase-migration-003-client-details.sql  # edit client details on a draft; run third
+supabase-migration-004-submit-message.sql  # message with a submission; run fourth
 scripts/seed-users.ts              # creates the demo logins
 scripts/seed-demo.ts               # creates the demo proposal
 docs/expected-results.md           # test plan written before testing

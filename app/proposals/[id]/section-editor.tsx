@@ -69,7 +69,7 @@ export function SectionEditor({ proposalId, revision, sections, canEdit, history
       return (
         <li key={entry.id}>
           <p className="text-slate-600">
-            <span className="font-medium text-slate-900">Version {entry.version}{current && " (current)"}</span>: {entry.how}, {entry.who}, {entry.when}
+            <span className="font-medium text-slate-900">Version {entry.version}{current && " (current)"}</span>: {entry.how} {entry.who}, {entry.when}
           </p>
           {entry.instruction && <p className="text-slate-600">Instruction: {entry.instruction}</p>}
           {!current && (
