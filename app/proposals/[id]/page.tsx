@@ -17,6 +17,7 @@ import {
 } from "@/lib/checks";
 import { buildClientEmail, maskEmail } from "@/lib/client-email";
 import { runDb } from "@/lib/db";
+import { gapContext } from "@/lib/gap-answers";
 import { loadProposal } from "@/lib/proposals";
 import { describeStatus, explainSteps } from "@/lib/status-text";
 import { formatDate, formatWat } from "@/lib/time";
@@ -25,6 +26,7 @@ import { SECTION_KEYS, SECTION_TITLES } from "@/lib/types";
 import { ApprovalPanel } from "./approval-panel";
 import { ClientDetails } from "./client-details";
 import { DeliveryPanel } from "./delivery-panel";
+import { GapAnswer } from "./gap-answer";
 import { SectionEditor } from "./section-editor";
 import { WorkLock } from "./work-lock";
 
@@ -103,6 +105,12 @@ export default async function ProposalPage({ params }: PageProps<"/proposals/[id
   };
   // The link appears only after the email was accepted, so nobody shares one too early.
   const clientLink = proposal.status === "sent" && proposal.public_token ? `${getAppUrl()}/p/${proposal.public_token}` : null;
+  // Where each answer would go. Without a clear place, the person edits the section instead.
+  const questions = gaps.map((gap) => {
+    const own = gaps.filter((other) => other.section === gap.section);
+    const position = own.indexOf(gap);
+    return { ...gap, position, context: gapContext(sections[gap.section], own.length, position) };
+  });
   const canEdit = user.role === "salesperson" && proposal.status === "draft";
 
   return (
@@ -160,11 +168,16 @@ export default async function ProposalPage({ params }: PageProps<"/proposals/[id
           <section className="mt-6 rounded-lg border border-amber-300 bg-amber-50 p-4">
             <h2 className="font-semibold">{user.role === "salesperson" ? "Needs your input" : "Still missing"} ({mustFix})</h2>
             <p className="mt-1 text-sm">The proposal can&apos;t be submitted until {mustFix === 1 ? "this is" : "these are"} filled in.</p>
-            <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">
-              {gaps.map((gap, index) => (
-                <li key={index}>
+            <ul className="mt-2 list-disc space-y-3 pl-5 text-sm">
+              {questions.map((gap) => (
+                // The key follows the question, so saving one answer never clears text typed in another box.
+                <li key={`${gap.section} ${gap.question}`}>
                   <a href={`#${gap.section}`} className="font-medium underline">{SECTION_TITLES[gap.section]}</a>
                   {gap.kind === "conflict" && " (conflicting information)"}: {gap.question}
+                  {canEdit && gap.context !== null && (
+                    <GapAnswer proposalId={id} revision={proposal.revision} section={gap.section} position={gap.position}
+                      label={`${SECTION_TITLES[gap.section]}: ${gap.question}`} context={gap.context} />
+                  )}
                 </li>
               ))}
               {unanswered.map(({ section, message }) => (

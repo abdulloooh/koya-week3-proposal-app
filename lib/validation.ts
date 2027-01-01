@@ -58,6 +58,15 @@ export const editSectionSchema = z.object({
   revision,
   content: z.string().trim().min(1, "A section cannot be empty.").max(SECTION_MAX, `A section must be ${SECTION_MAX} characters or fewer.`),
 });
+export const ANSWER_MAX = 500;
+// An answer to one question. It goes into the middle of a sentence, so it must be a single line.
+export const answerGapSchema = z.object({
+  revision,
+  position: z.number().int().min(0),
+  answer: z.string().transform((text) => text.replace(/\s+/g, " ").trim()).pipe(
+    z.string().min(1, "Type an answer first.").max(ANSWER_MAX, `An answer must be ${ANSWER_MAX} characters or fewer.`)
+      .refine((text) => !/\[\s*needs[\s_]+input/i.test(text), "Replace [NEEDS INPUT] with the real detail.")),
+});
 export const regenerateSchema = z.object({
   revision,
   instruction: z.string().trim().max(INSTRUCTION_MAX, `The instruction must be ${INSTRUCTION_MAX} characters or fewer.`),
