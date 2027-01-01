@@ -28,6 +28,22 @@ export function alignSectionGaps(
   return { text, gaps: own };
 }
 
+// After a rewrite, puts back questions that vanished without being answered. Claude is told to
+// keep them, but "make it shorter" could still drop one. A missing price or timeline counts as
+// answered only if the instruction gave a number that is now in the text.
+export function keepUnansweredGaps(
+  key: SectionKey, oldGaps: Gap[], newGaps: Gap[], newText: string, instruction: string,
+): Gap[] {
+  if (normaliseMarkers(newText).includes(GAP_MARKER)) return newGaps;
+  const supplied = readNumbers(instruction);
+  const inText = new Set(readNumbers(newText));
+  const unanswered = oldGaps.filter((gap) => gap.section === key).filter((gap) =>
+    gap.field === "estimated_pricing" || gap.field === "proposed_timeline"
+      ? !supplied.some((number) => inText.has(number))
+      : instruction.trim() === "");
+  return [...newGaps, ...unanswered];
+}
+
 // Does the same for a whole new proposal. It also catches blank answers Claude did not mention.
 export function alignGaps(
   sections: Sections, gaps: Gap[], intake: Intake, supportingMaterial: string,
@@ -79,18 +95,39 @@ export function readNumbers(text: string): number[] {
 const MONEY = /(?:₦|\$|£|€|\bngn|\busd|\bgbp|\beur)\s*\d[\d,.]*(?:\s*(?:k|m|thousand|million)\b)?|\d[\d,.]*(?:\s*(?:k|m|thousand|million))?\s*(?:naira|dollars|pounds|euros|ngn|usd|gbp|eur)\b/gi;
 const DURATION = /\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?:\s*(?:-|–|to)\s*(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve))?[\s-]*(?:working |business )?(?:hour|day|week|month|year)s?\b/gi;
 
+const figuresIn = (text: string) => [...(text.match(MONEY) ?? []), ...(text.match(DURATION) ?? [])].map((figure) => figure.trim());
+
+// What the checks need to know about a section's history.
+export type VersionFacts = {
+  section_key: SectionKey; version: number; content: string;
+  change_type: "generated" | "edited" | "regenerated"; instruction: string | null;
+};
+
+// Figures a salesperson supplied after the form was sent: typed in an edit, or given to Claude as
+// an instruction. Their source is a person, so they must not be reported as unknown. For an edit,
+// only numbers that were not in the version before it count, as the rest may still be Claude's.
+export function figuresAddedByPeople(versions: VersionFacts[]): number[] {
+  return versions.flatMap((version) => {
+    if (version.change_type === "regenerated") return figuresIn(version.instruction ?? "").flatMap(readNumbers);
+    if (version.change_type !== "edited") return [];
+    const before = versions.find((other) => other.section_key === version.section_key && other.version === version.version - 1);
+    const old = new Set(readNumbers(before?.content ?? ""));
+    return readNumbers(version.content).filter((number) => !old.has(number));
+  });
+}
+
 export type Warning = { section: SectionKey; message: string };
 
 // Lists figures to double-check. These are warnings, not blocks: matching text can raise a false
 // alarm, and a person should decide. They are worked out on each view, so they are never stale.
-export function findFigureWarnings(sections: Sections, intake: Intake, supportingMaterial: string): Warning[] {
+export function findFigureWarnings(
+  sections: Sections, intake: Intake, supportingMaterial: string, addedByPeople: number[] = [],
+): Warning[] {
   const warnings: Warning[] = [];
-  const known = new Set(readNumbers([...Object.values(intake), supportingMaterial].join("\n")));
+  const known = new Set([...readNumbers([...Object.values(intake), supportingMaterial].join("\n")), ...addedByPeople]);
 
   for (const section of SECTION_KEYS) {
-    const text = sections[section];
-    const found = [...(text.match(MONEY) ?? []), ...(text.match(DURATION) ?? [])].map((figure) => figure.trim());
-    for (const figure of new Set(found)) {
+    for (const figure of new Set(figuresIn(sections[section]))) {
       if (readNumbers(figure).some((number) => !known.has(number))) {
         warnings.push({ section, message: `"${figure}" is not in the intake or the notes. Check where it came from.` });
       }
@@ -103,6 +140,13 @@ export function findFigureWarnings(sections: Sections, intake: Intake, supportin
     // A marker means a gap already asks about this section, so a second warning would be noise.
     if (sections[section].includes(GAP_MARKER)) continue;
     const used = new Set(readNumbers(sections[section]));
+    // Blank on the form and still no figure: someone may have deleted the marker without answering.
+    if (answer === "" && used.size === 0) {
+      warnings.push({ section, message: `No ${section === "pricing" ? "price" : "timeline"} was ever supplied, and this section does not give one.` });
+      continue;
+    }
+    // A person replaced the original figure on purpose, for example to settle a conflict.
+    if (addedByPeople.some((number) => used.has(number))) continue;
     if (readNumbers(answer).some((number) => !used.has(number))) {
       warnings.push({ section, message: "A figure from the intake form is missing here. Check that this section is right." });
     }

@@ -2,42 +2,56 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
+import { ActivityLog, type ActivityEvent } from "@/components/activity-log";
 import { AppHeader } from "@/components/app-header";
-import { SectionText } from "@/components/section-text";
 import { StatusBadge } from "@/components/status-badge";
 import { SubmittedAnswers } from "@/components/submitted-answers";
 import { requirePageUser } from "@/lib/auth";
-import { findFigureWarnings, findNameWarnings } from "@/lib/checks";
+import { figuresAddedByPeople, findFigureWarnings, findNameWarnings, type VersionFacts } from "@/lib/checks";
 import { runDb } from "@/lib/db";
-import type { Intake } from "@/lib/fields";
+import { loadProposal } from "@/lib/proposals";
 import { formatDate, formatWat } from "@/lib/time";
-import { SECTION_KEYS, SECTION_TITLES, type Gap, type ProposalStatus, type Sections } from "@/lib/types";
+import { SECTION_KEYS, SECTION_TITLES } from "@/lib/types";
 import { ClientDetails } from "./client-details";
+import { SectionEditor } from "./section-editor";
 
-type ProposalRow = {
-  id: string; intake: Intake; supporting_material: string; sections: Sections; gaps: Gap[];
-  status: ProposalStatus; revision: number; updated_at: string;
+// Says plainly whether Claude or a person wrote each version. The person's name follows.
+const HOW = {
+  generated: "written by Claude, requested by",
+  regenerated: "rewritten by Claude, requested by",
+  edited: "edited by",
 };
+
+type VersionRow = VersionFacts & { id: string; created_at: string; profiles: { full_name: string } | null };
 
 export default async function ProposalPage({ params }: PageProps<"/proposals/[id]">) {
   const { id } = await params;
   const user = await requirePageUser(`/proposals/${id}`);
   if (!z.uuid().safeParse(id).success) notFound();
 
-  // Ask for both at once, as neither depends on the other.
-  const [proposalResult, notesResult] = await Promise.all([
-    runDb<ProposalRow[]>("loading the proposal", (db) =>
-      db.from("proposals").select("id, intake, supporting_material, sections, gaps, status, revision, updated_at").eq("id", id).returns<ProposalRow[]>()),
-    runDb<{ message: string }[]>("loading the notes trace", (db) =>
-      db.from("events").select("message").eq("proposal_id", id).eq("step", "supporting_material").order("seq", { ascending: false }).limit(1)),
+  // Ask for everything at once, as none of these depends on another.
+  const [proposalResult, versionsResult, eventsResult] = await Promise.all([
+    loadProposal(id),
+    runDb<VersionRow[]>("loading the version history", (db) =>
+      db.from("section_versions")
+        .select("id, section_key, version, content, change_type, instruction, created_at, profiles(full_name)")
+        .eq("proposal_id", id).order("version", { ascending: false }).returns<VersionRow[]>()),
+    runDb<ActivityEvent[]>("loading the activity log", (db) =>
+      db.from("events")
+        .select("id, step, status, message, error_message, actor_name, actor_role, created_at")
+        .eq("proposal_id", id).order("seq", { ascending: false }).limit(200).returns<ActivityEvent[]>()),
   ]);
-  if (!proposalResult.ok) throw new Error("Proposal could not be loaded"); // shows app/error.tsx
-  const proposal = proposalResult.data[0];
+  // The history is needed to judge the figures, so show an error instead of a misleading page.
+  if (!proposalResult.ok || !versionsResult.ok) throw new Error("Proposal could not be loaded"); // app/error.tsx
+  const proposal = proposalResult.data;
   if (!proposal) notFound();
 
   const { intake, sections, gaps } = proposal;
+  const versions = versionsResult.data;
+  const events = eventsResult.ok ? eventsResult.data : null;
+  const notesTrace = events?.find((event) => event.step === "supporting_material");
   const warnings = [
-    ...findFigureWarnings(sections, intake, proposal.supporting_material),
+    ...findFigureWarnings(sections, intake, proposal.supporting_material, figuresAddedByPeople(versions)),
     ...findNameWarnings(sections, intake),
   ];
   const canEdit = user.role === "salesperson" && proposal.status === "draft";
@@ -93,17 +107,25 @@ export default async function ProposalPage({ params }: PageProps<"/proposals/[id
             {intake.salesperson_name && <p className="mt-1 text-sm text-slate-600">Prepared by {intake.salesperson_name}</p>}
             {intake.date_of_call && <p className="text-sm text-slate-600">Date of call: {formatDate(intake.date_of_call)}</p>}
           </header>
-          {SECTION_KEYS.map((key, index) => (
-            <section key={key} id={key} className="scroll-mt-4 pt-6">
-              <h2 className="mb-3 text-lg font-semibold">{index + 1}. {SECTION_TITLES[key]}</h2>
-              <SectionText text={sections[key]} />
-            </section>
-          ))}
+          <SectionEditor
+            proposalId={id} revision={proposal.revision} sections={sections} canEdit={canEdit}
+            // Times are formatted here on the server, so everyone sees the same WAT text.
+            history={versions.map((version) => ({
+              id: version.id, section_key: version.section_key, version: version.version, content: version.content,
+              how: HOW[version.change_type], instruction: version.instruction,
+              who: version.profiles?.full_name ?? "unknown", when: formatWat(version.created_at),
+            }))}
+            failures={Object.fromEntries(
+              SECTION_KEYS.filter((key) => proposal.failures[`section:${key}`]).map((key) => {
+                const failure = proposal.failures[`section:${key}`];
+                return [key, { message: failure.message, when: formatWat(failure.at), instruction: failure.retry?.instruction ?? "" }];
+              }),
+            )}
+          />
         </article>
-        {notesResult.ok && notesResult.data[0] && (
-          <p className="mt-3 text-sm text-slate-600">{notesResult.data[0].message}</p>
-        )}
+        {notesTrace && <p className="mt-3 text-sm text-slate-600">First draft: {notesTrace.message}</p>}
         <SubmittedAnswers intake={intake} notes={proposal.supporting_material} />
+        <ActivityLog events={events} />
       </main>
     </>
   );

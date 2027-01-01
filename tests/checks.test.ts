@@ -1,9 +1,9 @@
 // tests/checks.test.ts — offline tests for the checks on Claude's work. Run with: npm test
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { alignGaps, findFigureWarnings, findNameWarnings, isSameClient, normaliseMarkers, traceSupportingDetails } from "../lib/checks.ts";
+import { alignGaps, figuresAddedByPeople, findFigureWarnings, findNameWarnings, isSameClient, keepUnansweredGaps, normaliseMarkers, traceSupportingDetails } from "../lib/checks.ts";
 import type { Intake } from "../lib/fields.ts";
-import type { Sections } from "../lib/types.ts";
+import type { Gap, Sections } from "../lib/types.ts";
 import { newProposalSchema } from "../lib/validation.ts";
 
 const intake: Intake = {
@@ -51,6 +51,33 @@ test("a marker without a question gets one, and odd markers are corrected", () =
 });
 test("a complete proposal gets no gaps", () => {
   assert.deepEqual(alignGaps(sections, [], intake, "").gaps, []);
+});
+const blankPrice = { ...intake, estimated_pricing: "" };
+const priceV1 = { section_key: "pricing", version: 1, content: "Price: [NEEDS INPUT]. Support is $900.", change_type: "generated", instruction: null } as const;
+test("a price typed by a person is trusted, but Claude's own unknown figure is still flagged", () => {
+  const text = "Price: ₦2,500,000. Support is $900.";
+  const added = figuresAddedByPeople([priceV1, { ...priceV1, version: 2, content: text, change_type: "edited" }]);
+  assert.deepEqual(added, [2500000]);
+  const messages = findFigureWarnings({ ...sections, pricing: text }, blankPrice, "", added).map((warning) => warning.message).join(" ");
+  assert.doesNotMatch(messages, /2,500,000/);
+  assert.match(messages, /\$900/);
+});
+test("a price given in an instruction is trusted, but ordinary numbers in it are not", () => {
+  const version = { ...priceV1, version: 2, change_type: "regenerated", instruction: "Use 2 paragraphs and ₦3,000,000" } as const;
+  assert.deepEqual(figuresAddedByPeople([priceV1, version]), [3000000]);
+});
+test("deleting the marker without giving a price still warns", () => {
+  const found = findFigureWarnings({ ...sections, pricing: "We will agree this later." }, blankPrice, "");
+  assert.match(found[0].message, /No price was ever supplied/);
+});
+test("choosing a different price by hand is not reported as a missing figure", () => {
+  assert.deepEqual(findFigureWarnings({ ...sections, pricing: "₦2,400,000" }, intake, "", [2400000]), []);
+});
+test("a rewrite cannot drop an unanswered question", () => {
+  const gap: Gap = { section: "pricing", field: "estimated_pricing", kind: "missing", question: "What is the price?" };
+  assert.equal(keepUnansweredGaps("pricing", [gap], [], "We will discuss this.", "Make it 2 sentences").length, 1);
+  assert.equal(keepUnansweredGaps("pricing", [gap], [], "The price is ₦900,000.", "The price is ₦900,000").length, 0);
+  assert.equal(keepUnansweredGaps("timeline", [gap], [], "4 weeks", "").length, 0);
 });
 test("names in the text are compared with the current details", () => {
   const text = { ...sections, introduction: "Dear Zainab, thank you for telling us about Test Ltd." };

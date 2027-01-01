@@ -33,6 +33,9 @@ export type Gap = {
   question: string;
 };
 
+// A failed action that still needs attention, saved so its message survives a page refresh.
+export type SavedFailure = { message: string; error: string | null; at: string; retry: { instruction?: string } | null };
+
 export type ProposalStatus =
   | "draft"
   | "pending_approval"

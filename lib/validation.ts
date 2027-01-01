@@ -49,6 +49,19 @@ export const clientDetailsSchema = z.object({
   ) as unknown as z.ZodType<ClientDetails>,
 });
 
+// Saving and regenerating one section. "revision" stops an out-of-date tab overwriting newer text.
+export const SECTION_MAX = 10_000;
+export const INSTRUCTION_MAX = 1_000;
+const revision = z.number().int().positive();
+export const editSectionSchema = z.object({
+  revision,
+  content: z.string().trim().min(1, "A section cannot be empty.").max(SECTION_MAX, `A section must be ${SECTION_MAX} characters or fewer.`),
+});
+export const regenerateSchema = z.object({
+  revision,
+  instruction: z.string().trim().max(INSTRUCTION_MAX, `The instruction must be ${INSTRUCTION_MAX} characters or fewer.`),
+});
+
 // Turns validation problems into { field name: message } for showing beside each input.
 export function fieldErrors(error: z.ZodError): Record<string, string> {
   const errors: Record<string, string> = {};
@@ -82,3 +95,10 @@ export const generatedProposalSchema = z.object({
     .describe("Every detail taken from supporting_material and the section that uses it"),
 });
 export type GeneratedProposal = z.infer<typeof generatedProposalSchema>;
+
+// The shape Claude must return when rewriting one section.
+export const rewrittenSectionSchema = z.object({
+  content: sectionText,
+  gaps: z.array(gapSchema.omit({ section: true })),
+});
+export type RewrittenSection = z.infer<typeof rewrittenSectionSchema>;

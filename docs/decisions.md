@@ -51,6 +51,17 @@ The first plan had no logins, and approvers typed their own name. That proved an
 | A probable duplicate prompts a question before Claude is called | Testing by hand created two identical drafts. Matching the client and company catches this without cost. | Two people clicking at the same second could both get through. One client can have two projects, so it asks instead of blocking. |
 | One demo salesperson, not two | Any salesperson can work on any proposal, so a second one would show nothing new. | In a larger team, each proposal might need an owner. |
 
+## Editing and regenerating sections (1 Jan 2027)
+
+| Decision | Why | Trade-off |
+| --- | --- | --- |
+| Claude gets the current text, and is told a person has checked it | Otherwise, regenerating after a price conflict was settled would bring the conflict back. | A mistake in the current text is kept until someone corrects it. |
+| Only the chosen section is sent and returned | The other five cannot change by accident. | Claude cannot spot a mismatch with another section. |
+| Figures typed by a person count as known | Warning about a price the salesperson just entered would teach people to ignore warnings. | A typing mistake in a price is not flagged, so the approver must check it. |
+| Code puts back a question that a rewrite dropped | "Make it shorter" could remove a missing-price marker and hide the problem. | An answer given in unusual words may need the marker removed by hand. |
+| One section is worked on at a time | Two saves from one tab would clash, because each save changes the revision. | Slightly slower for someone changing several sections. |
+| An old version is reused by opening it in the editor | The person sees the text before saving, and history only grows. | One more click than an instant restore. |
+
 ## Test failures and fixes
 
 - **31 Dec 2026, database rules (offline test):** the first run failed at "begin send" with `approval_mismatch`, and the later sending checks failed as a result. **Root cause:** the latest approval was found by timestamp, and two decisions had the same timestamp in the test database. **Fix:** approvals and events now have a sequence number, which always gives one clear order.
