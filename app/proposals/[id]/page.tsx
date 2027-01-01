@@ -121,7 +121,7 @@ export default async function ProposalPage({ params }: PageProps<"/proposals/[id
         )}
         {isFinal && (
           <DeliveryPanel
-            proposalId={id} sent={proposal.status === "sent"} canSend={user.role === "salesperson" && proposal.status === "approved"}
+            proposalId={id} sent={proposal.status === "sent"} canSend={user.role === "salesperson"}
             email={buildClientEmail(intake, clientLink ?? "[private link, created when you send]")}
             intended={intake.client_email} actual={maskEmail(process.env.DEMO_RECIPIENT_EMAIL ?? "")}
             link={clientLink} summary={deliverySummary}
@@ -200,8 +200,7 @@ export default async function ProposalPage({ params }: PageProps<"/proposals/[id
             )}
           />
         </article>
-        {notesTrace && <p className="mt-3 text-sm text-slate-600">First draft: {notesTrace.message}</p>}
-        <SubmittedAnswers intake={intake} notes={proposal.supporting_material} />
+        <SubmittedAnswers intake={intake} notes={proposal.supporting_material} notesUsed={notesTrace?.message.replace("Supporting notes used in: ", "")} />
         <ApprovalHistory approvals={approvals} />
         <ActivityLog events={events} />
       </main>

@@ -3,7 +3,7 @@
 import { FIELD_LIST, type Intake } from "@/lib/fields";
 import { formatDate } from "@/lib/time";
 
-export function SubmittedAnswers({ intake, notes }: { intake: Intake; notes: string }) {
+export function SubmittedAnswers({ intake, notes, notesUsed }: { intake: Intake; notes: string; notesUsed?: string }) {
   const rows = [
     ...FIELD_LIST.map((field) => ({
       label: field.label,
@@ -23,6 +23,13 @@ export function SubmittedAnswers({ intake, notes }: { intake: Intake; notes: str
             </dd>
           </div>
         ))}
+        {/* Shows that Claude really used the notes, and where to look for them in the text. */}
+        {notes && notesUsed && (
+          <div className="grid gap-1 py-3 sm:grid-cols-3">
+            <dt className="text-slate-600">Where Claude used the supporting material</dt>
+            <dd className="sm:col-span-2">{notesUsed} <span className="text-slate-600">(first draft)</span></dd>
+          </div>
+        )}
       </dl>
     </details>
   );

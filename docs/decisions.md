@@ -85,9 +85,29 @@ The first plan had no logins, and approvers typed their own name. That proved an
 | The link works as soon as sending starts, even if the result is unknown | The email may have arrived although we got no reply, and a dead link would look worse. | A link can briefly work for a proposal not yet marked sent. It is always approved text. |
 | "Sent" means the email service accepted the email | That is all the app can know at that moment. | A later bounce is not detected. Webhooks would be the next step. |
 | The PDF is made before the email goes | A client should never get a link to a broken document. | Sending takes slightly longer. |
+| No follow-up or correction emails | The brief ends at delivery, and the client can reply to the email. A sent proposal stays exactly as it was approved. | A mistake found after sending needs a new proposal. A "create a corrected version" button is the next improvement. |
 | The demo inbox address is masked on screen | It is a personal address and the app will be shown in a video. | The full address is only in the database. |
 | Supporting material is pasted text, not a file upload | The brief asks for relevant use of the material, not for uploads. Files would add parsing, size limits and storage of client documents. | The salesperson must copy text out of a document. |
 | Warnings do not block submission, but gaps do | A gap is known to be unfinished. A warning can be a false alarm, so a person decides. | A careless team could ignore warnings. |
+
+### What counts as a price or timeline
+
+A proposal can't be submitted without a clear price and timeline. Ordinary code checks this (`findUnanswered` in `lib/checks.ts`), not Claude, so it is free and always gives the same answer.
+
+| Section | Accepted | Blocked |
+| --- | --- | --- |
+| Timeline | A time word: "6 weeks", "a month", "before q2 of this year", "mid-march" | "The proposed timeline is" (nothing given) |
+| Timeline | A number followed by a word: "3 sprints" | "The timeline is 1" (one what?) |
+| Timeline | A date: "15/03/2027" | "We will agree this later" |
+| Pricing | An amount with a currency: "₦500,000", "#200,000", "$90", "KES 500", "500 naira" | "The price is 1" |
+| Pricing | Any number from 1,000 up: "300000", "1.8 million" | "To be agreed" |
+| Pricing | Deliberately free work: "free of charge", "no charge", "no cost" | Nothing given |
+
+Any section that still contains `[NEEDS INPUT]` is blocked too.
+
+**Accepted, but with a warning:** "3,000,000" has no currency, and "₦3,00000" has misplaced commas.
+
+**Known limit:** the code checks that an answer is there, not that it makes sense. "Before 2 years of this year" passes because it mentions a time. The approver judges the meaning.
 
 ## Test failures and fixes
 

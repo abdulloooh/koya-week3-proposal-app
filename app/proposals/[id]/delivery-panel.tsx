@@ -6,7 +6,8 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
 type Props = {
-  proposalId: string; sent: boolean; canSend: boolean;
+  proposalId: string; sent: boolean;
+  canSend: boolean; // true for the salesperson; the approver only follows the progress
   email: { subject: string; text: string };
   intended: string; actual: string; // who it is for, and where this demo really sends it
   link: string | null; // the client link, once the email was accepted
@@ -49,7 +50,8 @@ export function DeliveryPanel({ proposalId, sent, canSend, email, intended, actu
 
   return (
     <section aria-label="Delivery" className="mt-4 rounded-lg border border-slate-300 bg-white p-4 text-sm">
-      <h2 className="font-semibold">{sent ? "Sent to client" : "Send to client"}</h2>
+      <h2 className="font-semibold">{sent ? "Sent to client" : canSend ? "Send to client" : "Waiting to be sent"}</h2>
+      {!sent && !canSend && <p className="mt-1">The salesperson sends this to the client. There is nothing more for you to do.</p>}
       {summary && <p className="mt-1">{summary}</p>}
       {failures.map((failure) => (
         <div key={failure.message} role="alert" className="mt-3 rounded-md border border-red-200 bg-red-50 p-3 text-red-800">
@@ -59,7 +61,7 @@ export function DeliveryPanel({ proposalId, sent, canSend, email, intended, actu
       ))}
 
       {/* Open before sending, so the salesperson reads it. Folded away once it is done. */}
-      <details open={!sent} className="mt-3 rounded-md border border-slate-200">
+      <details open={!sent && canSend} className="mt-3 rounded-md border border-slate-200">
         <summary className="cursor-pointer p-3 font-medium">{sent ? "Email that was sent" : "Email preview"}</summary>
         <div className="border-t border-slate-200 p-3">
           <p><span className="text-slate-600">To:</span> {intended}</p>
@@ -73,7 +75,7 @@ export function DeliveryPanel({ proposalId, sent, canSend, email, intended, actu
         <p role={notice.ok ? "status" : "alert"} className={`mt-3 rounded-md p-3 ${notice.ok ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-800"}`}>{notice.message}</p>
       )}
       <div className="mt-3 flex flex-wrap items-center gap-3">
-        {canSend && (
+        {canSend && !sent && (
           <button type="button" onClick={send} disabled={busy} className="rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-60">
             {busy ? "Sending…" : retry ? "Retry sending" : "Send to client"}
           </button>
