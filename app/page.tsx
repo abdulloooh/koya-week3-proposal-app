@@ -20,6 +20,8 @@ export default async function HomePage() {
       .returns<ProposalSummary[]>(),
   );
 
+  const waiting = result.ok ? result.data.filter((proposal) => proposal.status === "pending_approval").length : 0;
+
   return (
     <>
       <AppHeader user={user} />
@@ -36,6 +38,12 @@ export default async function HomePage() {
           )}
         </div>
 
+        {user.role === "approver" && waiting > 0 && (
+          <p className="mt-6 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm">
+            {waiting === 1 ? "1 proposal is" : `${waiting} proposals are`} waiting for your decision.{" "}
+            <Link href="/approvals" className="font-medium underline">Review now</Link>
+          </p>
+        )}
         <section className="mt-6 overflow-hidden rounded-lg border border-slate-200 bg-white">
           {!result.ok ? (
             <div role="alert" className="bg-red-50 p-6 text-red-800">

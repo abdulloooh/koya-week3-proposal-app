@@ -1,5 +1,6 @@
 // lib/validation.ts — checks data at the two places we cannot trust it: what the browser sends
 // us, and what Claude sends back.
+import { STATUS_ACTIONS } from "./transitions.ts";
 import { z } from "zod";
 import { CLIENT_DETAIL_KEYS, FIELD_LIST, SUPPORTING_MATERIAL_MAX, type Intake, type IntakeKey } from "./fields.ts";
 import { SECTION_KEYS, type Sections } from "./types.ts";
@@ -60,6 +61,14 @@ export const editSectionSchema = z.object({
 export const regenerateSchema = z.object({
   revision,
   instruction: z.string().trim().max(INSTRUCTION_MAX, `The instruction must be ${INSTRUCTION_MAX} characters or fewer.`),
+});
+
+// Submitting, approving and the other status changes.
+export const NOTE_MAX = 1_000;
+export const statusChangeSchema = z.object({
+  action: z.enum(STATUS_ACTIONS, "Unknown action."),
+  revision,
+  note: z.string().trim().max(NOTE_MAX, `The note must be ${NOTE_MAX} characters or fewer.`).default(""),
 });
 
 // Turns validation problems into { field name: message } for showing beside each input.

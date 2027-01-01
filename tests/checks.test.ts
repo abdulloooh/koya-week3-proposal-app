@@ -1,7 +1,7 @@
 // tests/checks.test.ts — offline tests for the checks on Claude's work. Run with: npm test
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { alignGaps, figuresAddedByPeople, findFigureWarnings, findFormatWarnings, findMismatchWarnings, findNameWarnings, isSameClient, keepUnansweredGaps, normaliseMarkers, traceSupportingDetails } from "../lib/checks.ts";
+import { alignGaps, figuresAddedByPeople, findFigureWarnings, findFormatWarnings, findLaterAdditions, findMismatchWarnings, findNameWarnings, isSameClient, keepUnansweredGaps, normaliseMarkers, traceSupportingDetails } from "../lib/checks.ts";
 import type { Intake } from "../lib/fields.ts";
 import type { Gap, Sections } from "../lib/types.ts";
 import { newProposalSchema } from "../lib/validation.ts";
@@ -97,6 +97,14 @@ test("a section that still gives a replaced figure is pointed out", () => {
   assert.equal(found[0].section, "introduction");
   assert.match(found[0].message, /still says "four-week", but Timeline now says "6 weeks"/);
   assert.deepEqual(findMismatchWarnings({ ...now, introduction: "A 6 week project." }, [version(2, "6 weeks"), version(1, "4 weeks")]), []);
+});
+test("the approver is told what did not come from the form", () => {
+  const text = { ...sections, pricing: "₦2,400,000 as quoted, or ₦2,500,000." };
+  const found = findLaterAdditions(text, blankPrice, "Client was told ₦2,400,000", [2500000, 2400000]);
+  assert.equal(found.typed.length, 1); // the quoted price is in the notes, so it has a source
+  assert.equal(found.typed[0].section, "pricing");
+  assert.equal(found.typed[0].figure, "₦2,500,000");
+  assert.ok(found.blank.some((label) => /pric/i.test(label)));
 });
 test("names in the text are compared with the current details", () => {
   const text = { ...sections, introduction: "Dear Zainab, thank you for telling us about Test Ltd." };

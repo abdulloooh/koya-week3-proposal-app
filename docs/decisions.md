@@ -65,6 +65,17 @@ The first plan had no logins, and approvers typed their own name. That proved an
 | Every version is kept, but five are shown | Nothing is lost, and a long history does not fill the page. | Very old versions take one more click. |
 | History says "AI draft", "AI rewrite" or "Edited" | The team can see what a person has checked. Clients never see it. | None. |
 
+## Approval (1 Jan 2027)
+
+| Decision | Why | Trade-off |
+| --- | --- | --- |
+| The approver's name comes from their account | A typed name proves nothing. | Approvers need a login. |
+| A missing client email blocks submission | Approved proposals are locked, so adding it later would mean approving again. | The salesperson needs the email earlier. |
+| The approver sees blank answers and typed figures | Those have no source in the form, and the app cannot tell a wrong price from a right one. | Figures only; other typed text is in the version history. |
+| The decision is made on the proposal page, not in the list | Nobody can approve without opening the text. | One more click. |
+| A failed alert email does not undo the submission | The proposal really is waiting. The page warns the salesperson, and the count comes from the database, not from email. | The approver must check the app or be told. |
+| Warnings do not block submission, but gaps do | A gap is known to be unfinished. A warning can be a false alarm, so a person decides. | A careless team could ignore warnings. |
+
 ## Test failures and fixes
 
 - **31 Dec 2026, database rules (offline test):** the first run failed at "begin send" with `approval_mismatch`, and the later sending checks failed as a result. **Root cause:** the latest approval was found by timestamp, and two decisions had the same timestamp in the test database. **Fix:** approvals and events now have a sequence number, which always gives one clear order.

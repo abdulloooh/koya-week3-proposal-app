@@ -95,7 +95,7 @@ export function readNumbers(text: string): number[] {
 const MONEY = /(?:₦|\$|£|€|\bngn|\busd|\bgbp|\beur)\s*\d[\d,.]*(?:\s*(?:k|m|thousand|million)\b)?|\d[\d,.]*(?:\s*(?:k|m|thousand|million))?\s*(?:naira|dollars|pounds|euros|ngn|usd|gbp|eur)\b/gi;
 const DURATION = /\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?:\s*(?:-|–|to)\s*(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve))?[\s-]*(?:working |business )?(?:hour|day|week|month|year)s?\b/gi;
 
-const figuresIn = (text: string) => [...(text.match(MONEY) ?? []), ...(text.match(DURATION) ?? [])].map((figure) => figure.trim());
+const figuresIn = (text: string) => [...(text.match(MONEY) ?? []), ...(text.match(DURATION) ?? [])].map((figure) => figure.trim().replace(/[.,]+$/, "")); // drop a full stop that ends the sentence
 
 // What the checks need to know about a section's history.
 export type VersionFacts = {
@@ -152,6 +152,20 @@ export function findFigureWarnings(
     }
   }
   return warnings;
+}
+
+// Tells the approver what did not come from the original form: answers that were blank, and figures
+// a person typed later. Nobody has compared these with a source yet, so they deserve a closer look.
+export function findLaterAdditions(sections: Sections, intake: Intake, notes: string, addedByPeople: number[]) {
+  const original = new Set(readNumbers([...Object.values(intake), notes].join("\n")));
+  const added = new Set(addedByPeople.filter((number) => !original.has(number)));
+  return {
+    blank: FIELD_LIST.filter((field) => field.key !== "client_email" && intake[field.key] === "").map((field) => field.label),
+    typed: SECTION_KEYS.flatMap((section) =>
+      [...new Set(figuresIn(sections[section]))]
+        .filter((figure) => readNumbers(figure).some((number) => added.has(number)))
+        .map((figure) => ({ section, figure }))),
+  };
 }
 
 // Looks for numbers that are hard to read, such as "2,00000", and prices with no currency. A client
