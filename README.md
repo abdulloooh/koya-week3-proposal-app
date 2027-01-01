@@ -12,6 +12,8 @@ A small web app that turns discovery-call notes into a client proposal. A salesp
 4. **Approve:** another person approves or rejects with a note. Changing an approved proposal cancels the approval.
 5. **Send:** the client gets an email with a read-only link and can download the PDF. They need no login.
 
+**What does not come from the form:** the Koya Talent name and sign-off, the line saying the price is an estimate, and the line about sending an agreement. These are standard wording that every proposal gets. Everything else comes from the form, the call notes or a person's edits.
+
 ## Why it is simple
 
 One Next.js app does everything: pages, server code, PDF and email. There are no extra services to run, and the approval rules live in one place, the database. See [docs/decisions.md](docs/decisions.md) for each choice and its trade-off.
