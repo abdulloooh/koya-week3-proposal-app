@@ -19,7 +19,9 @@ type Begin = {
   ok: boolean; code?: string; message?: string; already_sent?: boolean;
   delivery_id?: string; token?: string; idempotency_key?: string;
 };
-const reply = (status: number, message: string) => Response.json({ ok: false, message }, { status });
+// "saved" tells the page that this failure is stored on the proposal. The page then shows the stored
+// one only, instead of the same problem twice.
+const reply = (status: number, message: string, saved = false) => Response.json({ ok: false, message, saved }, { status });
 
 export async function POST(_request: Request, { params }: RouteContext<"/api/proposals/[id]/send">) {
   const { id } = await params;
@@ -42,17 +44,17 @@ export async function POST(_request: Request, { params }: RouteContext<"/api/pro
       : db.rpc("record_failure", { p_proposal_id: id, p_actor_id: user.id, p_step: "create_pdf", p_key: "pdf", p_message: message, p_error_message: pdf.detail, p_retry: null }));
     if (!pdf.ok) {
       alertFailure({ proposalId: id, companyName: proposal.company_name, actorId: user.id, step: "create_pdf", detail: pdf.detail });
-      return reply(500, message);
+      return reply(500, message, logged.ok);
     }
     // An email we cannot record would be untraceable, so stop while stopping is still possible.
     if (!logged.ok) {
       const stopped = "The activity log could not be saved, so nothing was sent. The proposal is still approved. Please try again.";
       // Try once more to leave a trace. If the database is really down, this fails too, and the
       // message on screen and the server console are all that is left.
-      await runDb<{ ok: boolean }>("recording the stopped delivery", (db) =>
+      const traced = await runDb<{ ok: boolean }>("recording the stopped delivery", (db) =>
         db.rpc("record_failure", { p_proposal_id: id, p_actor_id: user.id, p_step: "send_email", p_key: "send", p_message: stopped, p_error_message: logged.error, p_retry: null }));
       alertFailure({ proposalId: id, companyName: proposal.company_name, actorId: user.id, step: "send_email", detail: logged.error });
-      return reply(503, stopped);
+      return reply(503, stopped, traced.ok);
     }
   }
 
@@ -89,5 +91,5 @@ export async function POST(_request: Request, { params }: RouteContext<"/api/pro
   alertFailure({ proposalId: id, companyName: proposal.company_name, actorId: user.id, step: "send_email", detail: result.detail });
   return reply(502, result.unknown
     ? "We could not confirm whether the email was sent. The proposal is still approved. Click Retry sending: it cannot send a second copy."
-    : "The email was not sent. The proposal is still approved. Fix the problem, then click Retry sending.");
+    : "The email was not sent. The proposal is still approved. Fix the problem, then click Retry sending.", saved.ok && saved.data.ok);
 }

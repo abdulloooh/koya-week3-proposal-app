@@ -92,6 +92,14 @@ export default async function ProposalPage({ params }: PageProps<"/proposals/[id
     : delivery.status === "accepted" ? `Sent ${attempt}. The email service accepted it.`
     : delivery.status === "sending" ? `Sending was started ${attempt}, but no result is recorded yet. If this stays for 2 minutes, click Retry sending. It can't send a second copy.`
     : `Last tried ${attempt}.`;
+  // The database keeps one general sentence for a failed email. Say what is known, and what to do.
+  const failureText = (key: "pdf" | "send") => {
+    const { message } = proposal.failures[key];
+    if (!message.startsWith("The email was not confirmed")) return message;
+    return delivery?.status === "unknown"
+      ? "We could not confirm whether the email was sent. The proposal is still approved. Click Retry sending: it cannot send a second copy."
+      : "The email was not sent. The proposal is still approved. Click Retry sending to try again.";
+  };
   // The link appears only after the email was accepted, so nobody shares one too early.
   const clientLink = proposal.status === "sent" && proposal.public_token ? `${getAppUrl()}/p/${proposal.public_token}` : null;
   const canEdit = user.role === "salesperson" && proposal.status === "draft";
@@ -117,20 +125,18 @@ export default async function ProposalPage({ params }: PageProps<"/proposals/[id
           proposalId={id} userId={user.id} revision={proposal.revision}
           info={describeStatus(proposal.status, user.role, approvals[0])}
           actions={allowedActions(proposal.status, user.role)} mustFix={mustFix}
+          failure={approvalFailure ? { message: approvalFailure.message, when: formatWat(approvalFailure.at) } : null}
         />
-        {approvalFailure && (
-          <p role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800">
-            {approvalFailure.message} <span className="text-xs">({formatWat(approvalFailure.at)})</span>
-          </p>
-        )}
         {isFinal && (
           <DeliveryPanel
             proposalId={id} sent={proposal.status === "sent"} canSend={user.role === "salesperson"}
             email={buildClientEmail(intake, clientLink ?? "[private link, created when you send]")}
             intended={intake.client_email} actual={maskEmail(process.env.DEMO_RECIPIENT_EMAIL ?? "")}
             link={clientLink} summary={deliverySummary}
-            failures={(["pdf", "send"] as const).filter((key) => proposal.failures[key]).map((key) => ({
-              message: proposal.failures[key].message, error: proposal.failures[key].error, when: formatWat(proposal.failures[key].at),
+            // Only the newest problem. An older one, already passed on a later try, would just confuse.
+            failures={(["pdf", "send"] as const).filter((key) => proposal.failures[key])
+              .sort((a, b) => Date.parse(proposal.failures[b].at) - Date.parse(proposal.failures[a].at)).slice(0, 1).map((key) => ({
+              message: failureText(key), error: proposal.failures[key].error, when: formatWat(proposal.failures[key].at),
             }))}
           />
         )}
@@ -197,7 +203,8 @@ export default async function ProposalPage({ params }: PageProps<"/proposals/[id
               who: version.profiles?.full_name ?? "unknown", when: formatWat(version.created_at),
             }))}
             failures={Object.fromEntries(
-              SECTION_KEYS.filter((key) => proposal.failures[`section:${key}`]).map((key) => {
+              // Only while it can be retried. Once the text is locked, the error stays in the activity log.
+              SECTION_KEYS.filter((key) => proposal.status === "draft" && proposal.failures[`section:${key}`]).map((key) => {
                 const failure = proposal.failures[`section:${key}`];
                 return [key, { message: failure.message, when: formatWat(failure.at), instruction: failure.retry?.instruction ?? "" }];
               }),

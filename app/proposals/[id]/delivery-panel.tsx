@@ -31,7 +31,7 @@ export function DeliveryPanel({ proposalId, sent, canSend, email, intended, actu
     try {
       const response = await fetch(`/api/proposals/${proposalId}/send`, { method: "POST" });
       const result = await response.json();
-      setNotice({ ok: result.ok, message: result.message });
+      if (!result.saved) setNotice({ ok: result.ok, message: result.message });
       startRefresh(() => router.refresh());
     } catch {
       setNotice({ ok: false, message: "The connection was lost, so the result is unknown. Refresh the page before trying again. A retry can't send a second copy." });
@@ -53,12 +53,6 @@ export function DeliveryPanel({ proposalId, sent, canSend, email, intended, actu
       <h2 className="font-semibold">{sent ? "Sent to client" : canSend ? "Send to client" : "Waiting to be sent"}</h2>
       {!sent && !canSend && <p className="mt-1">The salesperson sends this to the client. There is nothing more for you to do.</p>}
       {summary && <p className="mt-1">{summary}</p>}
-      {failures.map((failure) => (
-        <div key={failure.message} role="alert" className="mt-3 rounded-md border border-red-200 bg-red-50 p-3 text-red-800">
-          <p>{failure.message}</p>
-          <p className="mt-1 text-xs">Failed {failure.when}{failure.error && `. Reason: ${failure.error}`}</p>
-        </div>
-      ))}
 
       {/* Open before sending, so the salesperson reads it. Folded away once it is done. */}
       <details open={!sent && canSend} className="mt-3 rounded-md border border-slate-200">
@@ -71,6 +65,13 @@ export function DeliveryPanel({ proposalId, sent, canSend, email, intended, actu
         </div>
       </details>
 
+      {/* Saved failures sit beside the button that retries them. */}
+      {!notice && failures.map((failure) => (
+        <div key={failure.message} role="alert" className="mt-3 rounded-md border border-red-200 bg-red-50 p-3 text-red-800">
+          <p>{failure.message}</p>
+          <p className="mt-1 text-xs">Failed {failure.when}{failure.error && `. Reason: ${failure.error}`}</p>
+        </div>
+      ))}
       {notice && (
         <p role={notice.ok ? "status" : "alert"} className={`mt-3 rounded-md p-3 ${notice.ok ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-800"}`}>{notice.message}</p>
       )}

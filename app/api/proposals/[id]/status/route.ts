@@ -64,7 +64,8 @@ export async function POST(request: Request, { params }: RouteContext<"/api/prop
     const message = `The latest attempt to ${action} this proposal was not saved. Its status has not changed. Please try again.`;
     const logged = await recordApprovalFailure(id, user.id, action, message, saved.error, { action });
     alertFailure({ proposalId: id, companyName: intake.company_name, actorId: user.id, step: action, detail: saved.error });
-    return reply(503, logged.ok ? message : `${message} This failure could not be added to the log.`);
+    // "saved" means the page will show the stored error, so it need not show this one as well.
+    return Response.json({ ok: false, saved: logged.ok, message: logged.ok ? message : `${message} This failure could not be added to the log.` }, { status: 503 });
   }
   if (saved.data.code === "wrong_status" || saved.data.code === "stale") {
     // Someone else acted first. Say who did what, instead of only naming the current status.

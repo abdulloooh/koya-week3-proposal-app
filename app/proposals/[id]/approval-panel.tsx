@@ -11,6 +11,7 @@ import { NOTE_MAX } from "@/lib/validation";
 type Props = {
   proposalId: string; userId: string; revision: number; actions: StatusAction[];
   mustFix: number; // how many things still block submitting
+  failure: { message: string; when: string } | null; // the last failed step, kept until one works
   info: string; // where the proposal stands and what this person can do
 };
 
@@ -20,7 +21,7 @@ const LABELS: Record<StatusAction, string> = {
 };
 const MAIN: StatusAction[] = ["submit", "approve", "revise"];
 
-export function ApprovalPanel({ proposalId, userId, revision, actions, mustFix, info }: Props) {
+export function ApprovalPanel({ proposalId, userId, revision, actions, mustFix, failure, info }: Props) {
   const router = useRouter();
   const [note, setNote] = useSavedNote(userId, proposalId); // survives a refusal or a refresh
   const [error, setError] = useState("");
@@ -42,7 +43,7 @@ export function ApprovalPanel({ proposalId, userId, revision, actions, mustFix, 
         body: JSON.stringify({ action, revision, note: deciding || submitting ? note : "" }),
       });
       const result = await response.json();
-      if (!result.ok) setError(result.message);
+      if (!result.ok) setError(result.saved ? "" : result.message); // a saved failure shows on the page
       else if (deciding || submitting) setNote(""); // it is saved with the step now
       startRefresh(() => router.refresh());
     } catch {
@@ -74,6 +75,12 @@ export function ApprovalPanel({ proposalId, userId, revision, actions, mustFix, 
           <p className="mt-1 whitespace-pre-line break-words">{note}</p>
           <button type="button" onClick={() => setNote("")} className="mt-2 underline">Delete note</button>
         </div>
+      )}
+      {/* Inside the box, so it is in view even when the approver has scrolled down. */}
+      {failure && !error && (
+        <p role="alert" className="mt-3 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+          {failure.message} <span className="text-xs">({failure.when})</span>
+        </p>
       )}
       {error && <p role="alert" className="mt-3 rounded-md bg-red-50 p-3 text-sm text-red-800">{error}</p>}
       {actions.length > 0 && (
