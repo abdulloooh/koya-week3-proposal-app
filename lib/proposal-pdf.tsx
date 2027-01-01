@@ -2,7 +2,6 @@
 import "server-only";
 import path from "node:path";
 import { Document, Font, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
-import { shouldFail } from "./simulate";
 import { parseBlocks, type Block } from "./section-blocks";
 import type { PublicProposal } from "./public-proposal";
 import { formatDate, formatWat } from "./time";
@@ -91,14 +90,15 @@ function ProposalDocument({ proposal }: { proposal: PublicProposal }) {
 }
 
 // Returns a result instead of throwing, so each caller must decide what to tell the person.
-export async function createPdf(proposal: PublicProposal): Promise<{ ok: true; file: Buffer } | { ok: false; detail: string }> {
-  if (await shouldFail("pdf")) return { ok: false, detail: "Simulated: the PDF could not be created" };
+// "simulateFailure" is for testing. Only the signed-in routes ever pass it, never the client link.
+export async function createPdf(proposal: PublicProposal, simulateFailure = false): Promise<{ ok: true; file: Buffer } | { ok: false; detail: string }> {
   try {
+    if (simulateFailure) throw new Error("simulated"); // takes the same path as a real fault
     return { ok: true, file: await renderToBuffer(<ProposalDocument proposal={proposal} />) };
   } catch (error) {
     // Only the kind of error is kept, because the message could contain client text.
     console.error(`[pdf] could not be created (${error instanceof Error ? error.name : "unknown"})`);
-    return { ok: false, detail: "The PDF could not be created" };
+    return { ok: false, detail: `${simulateFailure ? "Simulated: " : ""}The PDF could not be created` };
   }
 }
 

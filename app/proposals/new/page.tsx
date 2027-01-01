@@ -40,7 +40,7 @@ export default async function NewProposalPage({ searchParams }: PageProps<"/prop
         </details>
         {/* A new "key" makes React start a fresh form when a different sample is chosen. */}
         <IntakeForm key={sample ? String(sampleName) : "blank"} salespersonName={user.full_name} startWith={sample} />
-        <FailureTesting role={user.role} />
+        <FailureTesting user={user} proposalId={null} />
       </main>
     </>
   );

@@ -30,13 +30,14 @@ export async function POST(_request: Request, { params }: RouteContext<"/api/pro
   const loaded = await loadFinalById(id);
   if (!loaded.ok) return reply(503, "The database is unavailable. Nothing was sent. Please try again.");
   const proposal = loaded.data;
+  const target = { userId: user.id, proposalId: id }; // for failures chosen on purpose
 
   // 1. Prove that the document works before the client is told about it.
   if (proposal?.status === "approved") {
-    const pdf = await createPdf(proposal);
+    const pdf = await createPdf(proposal, await shouldFail("pdf", target));
     const message = pdf.ok ? "The PDF was created" : "The PDF could not be created, so nothing was sent. The proposal is still approved.";
     // For testing: pretend that the activity log cannot be reached.
-    const logged = pdf.ok && await shouldFail("activity_log") ? { ok: false as const, error: "Simulated: log unavailable" } : await runDb<{ ok: boolean }>("recording the PDF", (db) => pdf.ok
+    const logged = pdf.ok && await shouldFail("activity_log", target) ? { ok: false as const, error: "Simulated: log unavailable" } : await runDb<{ ok: boolean }>("recording the PDF", (db) => pdf.ok
       ? db.rpc("record_success", { p_proposal_id: id, p_actor_id: user.id, p_step: "create_pdf", p_key: "pdf", p_message: message })
       : db.rpc("record_failure", { p_proposal_id: id, p_actor_id: user.id, p_step: "create_pdf", p_key: "pdf", p_message: message, p_error_message: pdf.detail, p_retry: null }));
     if (!pdf.ok) {
@@ -70,7 +71,7 @@ export async function POST(_request: Request, { params }: RouteContext<"/api/pro
   if (!proposal || !data.delivery_id || !data.token || !data.idempotency_key) return reply(409, "The proposal changed just now. Refresh the page and try again.");
 
   // 3. Send.
-  const result = await sendClientEmail(buildClientEmail(proposal, `${getAppUrl()}/p/${data.token}`), data.idempotency_key);
+  const result = await sendClientEmail(buildClientEmail(proposal, `${getAppUrl()}/p/${data.token}`), data.idempotency_key, await shouldFail("client_email", target));
 
   // 4. Record the answer. Saving is tried twice, because the email may already be on its way.
   const record = () => runDb<{ ok: boolean }>("recording the delivery", (db) =>

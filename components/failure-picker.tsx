@@ -6,7 +6,7 @@ import { useState } from "react";
 import { canSimulate, SIMULATIONS, type Simulation } from "@/lib/simulations";
 import type { Role } from "@/lib/types";
 
-export function FailurePicker({ role, chosen }: { role: Role; chosen: Simulation | null }) {
+export function FailurePicker({ role, proposalId, chosen }: { role: Role; proposalId: string | null; chosen: Simulation | null }) {
   const router = useRouter();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -16,7 +16,7 @@ export function FailurePicker({ role, chosen }: { role: Role; chosen: Simulation
     setBusy(true);
     try {
       const response = await fetch("/api/simulate", {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind }),
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind, proposalId }),
       });
       const result = await response.json();
       if (!result.ok) setError(result.message);
@@ -34,7 +34,7 @@ export function FailurePicker({ role, chosen }: { role: Role; chosen: Simulation
       </summary>
       <div className="border-t border-slate-200 p-4">
         <p className="text-slate-600">
-          Pick one. Only your next matching step fails, then it switches itself off and a retry works. It costs nothing and is marked
+          Pick one. Only your next matching step on this page&apos;s proposal fails, then it switches itself off and a retry works. It costs nothing and is marked
           &quot;Simulated&quot; in the activity log. A real production site would have this switched off.
         </p>
         <div className="mt-3 grid gap-2 sm:grid-cols-2">

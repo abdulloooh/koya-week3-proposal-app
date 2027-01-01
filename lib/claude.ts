@@ -85,8 +85,6 @@ async function reserveCall(actorId: string, proposalId: string | null, purpose: 
   );
 }
 
-const CUT_OFF = "Claude's reply was cut off, so it was not used. Please try again.";
-
 // Makes one Claude request and returns data only if the reply is complete and valid.
 async function askClaude<Schema extends z.ZodType>(options: {
   actorId: string;
@@ -96,11 +94,13 @@ async function askClaude<Schema extends z.ZodType>(options: {
   content: string;
   schema: Schema;
 }): Promise<ClaudeResult<z.infer<Schema>>> {
-  // A failure chosen for testing. Checked before the limit, so it uses no allowance and no money.
-  if (await shouldFail("claude_error")) return { ok: false, code: "api_error", message: "Claude is unavailable right now. Please try again.", detail: "Simulated: Claude unavailable" };
-  if (await shouldFail("claude_cutoff")) return { ok: false, code: "incomplete", message: CUT_OFF, detail: "Simulated: stop_reason max_tokens" };
+  // A failure chosen for testing. It replaces only Claude's answer: the checks below are the real
+  // ones. Nothing is sent to Claude, so it uses no allowance and no money.
+  const target = { userId: options.actorId, proposalId: options.proposalId };
+  const simulated = (await shouldFail("claude_error", target)) ? "error" : (await shouldFail("claude_cutoff", target)) ? "cutoff" : null;
+  const tag = simulated ? "Simulated: " : "";
 
-  const reserved = await reserveCall(options.actorId, options.proposalId, options.purpose);
+  const reserved = simulated ? { ok: true as const, data: { ok: true, code: undefined, message: undefined } } : await reserveCall(options.actorId, options.proposalId, options.purpose);
   if (!reserved.ok) {
     return { ok: false, code: "database", message: "The database is unavailable, so nothing was generated. Please try again.", detail: reserved.error };
   }
@@ -113,7 +113,8 @@ async function askClaude<Schema extends z.ZodType>(options: {
   try {
     // No automatic retries: one click is one request, so the limit counts every attempt.
     const client = new Anthropic({ maxRetries: 0, timeout: TIMEOUT_MS });
-    reply = await client.messages.create({
+    if (simulated === "error") throw Anthropic.APIError.generate(529, { type: "error" }, "simulated", new Headers());
+    reply = simulated === "cutoff" ? ({ stop_reason: "max_tokens", content: [] } as unknown as Anthropic.Message) : await client.messages.create({
       model: CLAUDE_MODEL,
       max_tokens: 16_000, // generous, because Claude's thinking also counts towards it
       system: options.system,
@@ -122,16 +123,17 @@ async function askClaude<Schema extends z.ZodType>(options: {
       output_config: { format: zodOutputFormat(options.schema), effort: "medium" },
     });
   } catch (error) {
-    return describeApiError(error);
+    const problem = describeApiError(error);
+    return { ...problem, detail: tag + problem.detail };
   }
 
   // Only "end_turn" means Claude finished. A cut-off or refused reply is never used.
   if (reply.stop_reason !== "end_turn") {
     const message =
-      reply.stop_reason === "max_tokens" ? CUT_OFF
+      reply.stop_reason === "max_tokens" ? "Claude's reply was cut off, so it was not used. Please try again."
       : reply.stop_reason === "refusal" ? "Claude declined to write this. Check the wording of the input and try again."
       : "Claude did not finish its reply, so it was not used. Please try again.";
-    return { ok: false, code: "incomplete", message, detail: `stop_reason: ${reply.stop_reason}` };
+    return { ok: false, code: "incomplete", message, detail: `${tag}stop_reason: ${reply.stop_reason}` };
   }
 
   const text = reply.content.map((block) => (block.type === "text" ? block.text : "")).join("");

@@ -207,7 +207,7 @@ export default async function ProposalPage({ params }: PageProps<"/proposals/[id
         <SubmittedAnswers intake={intake} notes={proposal.supporting_material} notesUsed={notesTrace?.message.replace("Supporting notes used in: ", "")} />
         <ApprovalHistory approvals={approvals} />
         <ActivityLog events={events} />
-        <FailureTesting role={user.role} />
+        <FailureTesting user={user} proposalId={id} />
       </main>
     </>
   );

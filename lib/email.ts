@@ -3,7 +3,6 @@
 import "server-only";
 import { z } from "zod";
 import { getAppUrl } from "./app-url";
-import { shouldFail } from "./simulate";
 
 const TIMEOUT_MS = 10_000;
 
@@ -11,19 +10,18 @@ const TIMEOUT_MS = 10_000;
 // "unknown" means Resend may have accepted the email although we never got a clear answer.
 export type EmailResult = { ok: true; messageId: string } | { ok: false; unknown: boolean; detail: string };
 
-const SIMULATED: EmailResult = { ok: false, unknown: false, detail: "Simulated: Resend refused the email" };
-
 // Resend remembers this key for 24 hours and ignores a repeat, so a retry cannot send twice.
-type Message = { subject: string; text: string; idempotencyKey?: string };
+// "simulateFailure" uses a wrong key, so Resend really refuses and our real error handling runs.
+type Message = { subject: string; text: string; idempotencyKey?: string; simulateFailure?: boolean };
 
-async function sendEmail({ idempotencyKey, ...message }: Message): Promise<EmailResult> {
+async function sendEmail({ idempotencyKey, simulateFailure, ...message }: Message): Promise<EmailResult> {
   const { RESEND_API_KEY: key, EMAIL_FROM: from, DEMO_RECIPIENT_EMAIL: to } = process.env;
   if (!key || !from || !to) return { ok: false, unknown: false, detail: "Email settings are missing on the server" };
   try {
     const response = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${key}`,
+        Authorization: `Bearer ${simulateFailure ? "wrong-key-for-testing" : key}`,
         "Content-Type": "application/json",
         "User-Agent": "proposal-app/1.0", // Resend refuses requests without one
         ...(idempotencyKey && { "Idempotency-Key": idempotencyKey }),
@@ -37,7 +35,7 @@ async function sendEmail({ idempotencyKey, ...message }: Message): Promise<Email
     }
     if (!response.ok) {
       // A 4xx is a clear no. A 5xx is a fault at their end, so the email might still have gone.
-      return { ok: false, unknown: response.status >= 500, detail: `Resend refused the email (HTTP ${response.status})` };
+      return { ok: false, unknown: response.status >= 500, detail: `${simulateFailure ? "Simulated: " : ""}Resend refused the email (HTTP ${response.status})` };
     }
     const reply = z.object({ id: z.string() }).safeParse(await response.json());
     return reply.success ? { ok: true, messageId: reply.data.id } : { ok: false, unknown: true, detail: "Resend sent an unexpected reply" };
@@ -48,9 +46,8 @@ async function sendEmail({ idempotencyKey, ...message }: Message): Promise<Email
 }
 
 // Sends the proposal email. In this demo it also goes to DEMO_RECIPIENT_EMAIL, not to the client.
-export async function sendClientEmail(email: { subject: string; text: string }, idempotencyKey: string): Promise<EmailResult> {
-  if (await shouldFail("client_email")) return SIMULATED;
-  return sendEmail({ ...email, idempotencyKey });
+export async function sendClientEmail(email: { subject: string; text: string }, idempotencyKey: string, simulateFailure: boolean): Promise<EmailResult> {
+  return sendEmail({ ...email, idempotencyKey, simulateFailure });
 }
 
 // Tells the team that a step failed. Names the step and links to it; no client text or notes.
@@ -68,9 +65,9 @@ export async function sendFailureAlert(failure: { proposalId: string | null; com
 }
 
 // Tells the approver that something is waiting. Plain text, so nothing typed can act as HTML.
-export async function sendApprovalAlert(proposal: { id: string; companyName: string; submittedBy: string; hasMessage: boolean }): Promise<EmailResult> {
-  if (await shouldFail("approval_email")) return SIMULATED;
+export async function sendApprovalAlert(proposal: { id: string; companyName: string; submittedBy: string; hasMessage: boolean }, simulateFailure: boolean): Promise<EmailResult> {
   return sendEmail({
+    simulateFailure,
     subject: `Approval needed: proposal for ${proposal.companyName.replace(/\s+/g, " ")}`,
     text: [
       `${proposal.submittedBy} submitted a proposal for ${proposal.companyName}. It needs your decision before it can go to the client.`,

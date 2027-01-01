@@ -53,7 +53,7 @@ export async function POST(request: Request, { params }: RouteContext<"/api/prop
     return reply(409, message);
   }
 
-  const saved = await shouldFail("approval_save")
+  const saved = await shouldFail("approval_save", { userId: user.id, proposalId: id })
     ? { ok: false as const, error: "Simulated: the approval step could not be saved" }
     : await runDb<{ ok: boolean; code?: string; message?: string }>("changing the status", (db) =>
     db.rpc("change_proposal_status", {
@@ -77,7 +77,10 @@ export async function POST(request: Request, { params }: RouteContext<"/api/prop
 
   if (action === "submit") {
     // The proposal is already waiting, so a failed alert must not undo that. It is only reported.
-    const alert = await sendApprovalAlert({ id, companyName: intake.company_name, submittedBy: user.full_name, hasMessage: input.data.note !== "" });
+    const alert = await sendApprovalAlert(
+      { id, companyName: intake.company_name, submittedBy: user.full_name, hasMessage: input.data.note !== "" },
+      await shouldFail("approval_email", { userId: user.id, proposalId: id }),
+    );
     if (alert.ok) {
       await logEvent({ proposalId: id, actorId: user.id, step: "approval_alert", status: "success", message: "The approver was emailed" });
     } else {
