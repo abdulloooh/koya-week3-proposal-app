@@ -15,7 +15,7 @@ import {
 } from "@/lib/checks";
 import { runDb } from "@/lib/db";
 import { loadProposal } from "@/lib/proposals";
-import { describeStatus } from "@/lib/status-text";
+import { describeStatus, explainSteps } from "@/lib/status-text";
 import { formatDate, formatWat } from "@/lib/time";
 import { allowedActions } from "@/lib/transitions";
 import { SECTION_KEYS, SECTION_TITLES } from "@/lib/types";
@@ -66,7 +66,7 @@ export default async function ProposalPage({ params }: PageProps<"/proposals/[id
     ...findMismatchWarnings(sections, versions),
     ...findNameWarnings(sections, intake),
   ];
-  const approvals = approvalsResult.data;
+  const approvals = explainSteps(approvalsResult.data, versions);
   // Everything that blocks submission goes in one list, apart from warnings that only need a look.
   const unanswered = findUnanswered(sections);
   const mustFix = gaps.length + unanswered.length + (intake.client_email ? 0 : 1);

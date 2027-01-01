@@ -152,18 +152,23 @@ export function findFigureWarnings(
 }
 
 // A price or timeline can disappear without leaving a marker, for example when someone deletes it in
-// an edit. The proposal is then just as unfinished as one with a gap, so this blocks submission.
+// an edit. "The timeline is 1" is no better, because nobody can tell one what. The proposal is then
+// as unfinished as one with a gap, so this blocks submission. It checks that an answer is there, not
+// that it is sensible: only a person can judge that, which is what approval is for.
 export function findUnanswered(sections: Sections): Warning[] {
   const missing: Warning[] = [];
-  const unanswered = (section: SectionKey) => !sections[section].includes(GAP_MARKER) && readNumbers(sections[section]).length === 0;
-  if (unanswered("timeline") && !MONTH.test(sections.timeline)) {
-    missing.push({ section: "timeline", message: "This section gives no timeline. Add one, such as 6 weeks." });
+  const { timeline, pricing } = sections;
+  if (!timeline.includes(GAP_MARKER) && !timeline.match(DURATION) && !WHEN.test(timeline)) {
+    missing.push({ section: "timeline", message: "There is no clear timeline. Give a length or a date, such as 6 weeks." });
   }
-  if (unanswered("pricing")) missing.push({ section: "pricing", message: "This section gives no price. Add one, such as ₦500,000." });
+  if (!pricing.includes(GAP_MARKER) && !pricing.match(MONEY) && !readNumbers(pricing).some((amount) => amount >= 1000)) {
+    missing.push({ section: "pricing", message: "There is no clear price. Give an amount, such as ₦500,000." });
+  }
   return missing;
 }
-// "Ready by the end of March" is a timeline too. Capital letters matter: "may" is usually not May.
-const MONTH = /\b(January|February|March|April|May|June|July|August|September|October|November|December)\b/;
+// Timelines without a number and unit together: "a month", "Q2", "15/03/2027", "the end of March".
+// Month names need their capital letter, because "may" is usually not the month.
+const WHEN = /\b(?:[Aa]n?|[Oo]ne|[Ff]ew|[Cc]ouple of)\s+(?:hour|day|week|month|year)|\bQ[1-4]\b|\b\d{1,4}[/-]\d{1,2}[/-]\d{2,4}\b|\b(?:January|February|March|April|May|June|July|August|September|October|November|December)\b/;
 
 // Tells the approver what did not come from the original form: answers that were blank, and figures
 // a person typed later. Nobody has compared these with a source yet, so they deserve a closer look.

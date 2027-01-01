@@ -46,7 +46,7 @@ export async function POST(request: Request, { params }: RouteContext<"/api/prop
   // A deleted price or timeline leaves no marker for the database to find, so it is checked here.
   const unanswered = action === "submit" && loaded.data.status === "draft" ? findUnanswered(loaded.data.sections) : [];
   if (unanswered.length > 0) {
-    const message = `The proposal has no ${unanswered.map((item) => item.section === "pricing" ? "price" : "timeline").join(" and no ")}. Add it before submitting.`;
+    const message = `The proposal has no clear ${unanswered.map((item) => item.section === "pricing" ? "price" : "timeline").join(" or ")}. Add it before submitting.`;
     await logEvent({ proposalId: id, actorId: user.id, step: "submit", status: "blocked", message, errorMessage: "no_figure" });
     return reply(409, message);
   }
