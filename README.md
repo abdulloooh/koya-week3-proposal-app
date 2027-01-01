@@ -12,7 +12,9 @@ A small web app that turns discovery-call notes into a client proposal. A salesp
 4. **Approve:** another person approves or rejects with a note. Changing an approved proposal cancels the approval.
 5. **Send:** the client gets an email with a read-only link and can download the PDF. They need no login.
 
-**What does not come from the form:** the Koya Talent name and sign-off, the line saying the price is an estimate, and the line about sending an agreement. These are standard wording that every proposal gets. Everything else comes from the form, the call notes or a person's edits.
+**Where "Koya Talent" and the standard lines come from:** not from the form or from Claude's own ideas. The company's [proposal](assets/proposal-template.md) and [email](assets/client-email-template.md) templates supply the Koya Talent name and sign-off, the line saying the price is an estimate, and the line about sending an agreement. Every proposal gets these. Everything else comes from the form, the call notes or a person's edits.
+
+**Why every proposal shows "Last updated":** it is the time the proposal was last saved, read from the database, not the time the page was opened. The team and the client can tell whether they are reading the same version.
 
 ## Why it is simple
 
@@ -42,6 +44,12 @@ One Next.js app does everything: pages, server code, PDF and email. There are no
 - Failures show on the proposal and on the Activity page, and email an alert.
 - Reviewers can trigger failures safely. See [docs/demo-guide.md](docs/demo-guide.md).
 
+## What I improved from my first two projects
+
+- **Failures reach a person.** They show on the page and email the team, instead of waiting in a log.
+- **Claude gets less data.** One proposal at a time, without the client's email address.
+- **I check what the AI says, not only its figures.** I compared its statements with the form and notes, and fixed the instructions where it was wrong. See [docs/expected-results.md](docs/expected-results.md).
+
 ## Set it up yourself
 
 You need Node.js 22, and accounts with Supabase, Anthropic and Resend.
@@ -70,7 +78,7 @@ Checks: `npm test`, `npm run typecheck`, `npm run lint` and `npm run build`.
 
 ## Documents
 
-- [docs/one-page-overview.pdf](docs/one-page-overview.pdf): the whole system on one page
+- [docs/one-page-overview.pdf](docs/one-page-overview.pdf): the whole system in two pages
 - [docs/expected-results.md](docs/expected-results.md): expected results, written before testing, and what happened
 - [docs/decisions.md](docs/decisions.md): choices, trade-offs, failures and fixes
 - [docs/demo-guide.md](docs/demo-guide.md): sample answers and how to test failures

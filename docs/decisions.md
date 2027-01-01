@@ -120,6 +120,15 @@ Any section that still contains `[NEEDS INPUT]` is blocked too.
 
 **Known limit:** the code checks that an answer is there, not that it makes sense. "Before 2 years of this year" passes because it mentions a time. The approver judges the meaning.
 
+## Before submission (1 Jan 2027)
+
+| Decision | Why | Trade-off |
+| --- | --- | --- |
+| The whole journey was tested again on the live site | The earlier full run came before the last fixes, so it did not prove that the current version works. | Two more fictional proposals in the list, and four more Claude calls. |
+| "Last updated" stays on the client page and PDF | Client and team can check that they are reading the same version. It is the saved time, not the time of the visit. | The client sees one detail that looks internal. |
+| The overview has two pages, not one | It now says how to use the app and what to do when something fails. One page would need tiny text. | Slightly longer to read. |
+| Different greetings were left as they are | Claude greets some clients by first name and others by full name. Both are polite, and the salesperson can edit it. Changing the prompt this late could break something that works. | Proposals are not fully consistent. |
+
 ## Test failures and fixes
 
 - **31 Dec 2026, database rules (offline test):** the first run failed at "begin send" with `approval_mismatch`, and the later sending checks failed as a result. **Root cause:** the latest approval was found by timestamp, and two decisions had the same timestamp in the test database. **Fix:** approvals and events now have a sequence number, which always gives one clear order.
