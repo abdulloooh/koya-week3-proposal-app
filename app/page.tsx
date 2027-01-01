@@ -1,4 +1,5 @@
 // app/page.tsx — home page: every proposal with its client, company, status and last update.
+import Link from "next/link";
 import { AppHeader } from "@/components/app-header";
 import { StatusBadge } from "@/components/status-badge";
 import { requirePageUser } from "@/lib/auth";
@@ -23,8 +24,17 @@ export default async function HomePage() {
     <>
       <AppHeader user={user} />
       <main className="mx-auto max-w-4xl px-4 py-10">
-        <h1 className="text-2xl font-semibold">Proposals</h1>
-        <p className="mt-1 text-sm text-slate-600">Koya Talent sales team</p>
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-semibold">Proposals</h1>
+            <p className="mt-1 text-sm text-slate-600">Koya Talent sales team</p>
+          </div>
+          {user.role === "salesperson" && (
+            <Link href="/proposals/new" className="rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white">
+              New proposal
+            </Link>
+          )}
+        </div>
 
         <section className="mt-6 overflow-hidden rounded-lg border border-slate-200 bg-white">
           {!result.ok ? (
@@ -54,7 +64,9 @@ export default async function HomePage() {
                 <tbody className="divide-y divide-slate-100">
                   {result.data.map((proposal) => (
                     <tr key={proposal.id}>
-                      <td className="px-4 py-3 font-medium">{proposal.client_name}</td>
+                      <td className="px-4 py-3 font-medium">
+                        <Link href={`/proposals/${proposal.id}`} className="underline">{proposal.client_name}</Link>
+                      </td>
                       <td className="px-4 py-3">{proposal.company_name}</td>
                       <td className="px-4 py-3"><StatusBadge status={proposal.status} /></td>
                       <td className="whitespace-nowrap px-4 py-3 text-slate-600">{formatWat(proposal.updated_at)}</td>

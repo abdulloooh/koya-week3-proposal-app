@@ -13,3 +13,8 @@ const formatter = new Intl.DateTimeFormat("en-GB", {
 export function formatWat(value: string): string {
   return `${formatter.format(new Date(value))} WAT`;
 }
+
+// Shows a plain calendar date such as 2026-12-30. It has no time, so no time zone can shift it.
+export function formatDate(value: string): string {
+  return new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", dateStyle: "long" }).format(new Date(`${value}T00:00:00Z`));
+}

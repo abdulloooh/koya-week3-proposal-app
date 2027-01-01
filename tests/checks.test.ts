@@ -1,0 +1,65 @@
+// tests/checks.test.ts — offline tests for the checks on Claude's work. Run with: npm test
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { alignGaps, findFigureWarnings, normaliseMarkers, traceSupportingDetails } from "../lib/checks.ts";
+import type { Intake } from "../lib/fields.ts";
+import type { Sections } from "../lib/types.ts";
+import { newProposalSchema } from "../lib/validation.ts";
+
+const intake: Intake = {
+  client_name: "Zainab Musa", client_email: "", company_name: "Test Ltd", date_of_call: "2026-12-30",
+  salesperson_name: "Sam", client_needs_summary: "Track orders", project_scope: "A dashboard",
+  goals_and_objectives: "Less manual work", recommended_services: "Dashboard and training",
+  proposed_timeline: "4 weeks", estimated_pricing: "₦1,800,000",
+};
+const sections: Sections = {
+  introduction: "Hello", proposed_solution: "A dashboard", deliverables: "- Dashboard",
+  timeline: "Four weeks", pricing: "₦1.8 million", next_steps: "Regards, Sam",
+};
+
+test("the same figure written differently raises no warning", () => {
+  assert.deepEqual(findFigureWarnings(sections, intake, ""), []);
+});
+test("an invented price and an invented duration are both flagged", () => {
+  const changed = { ...sections, pricing: "₦1,800,000 plus ₦250,000 support", timeline: "4 weeks, then 3 months of support" };
+  const messages = findFigureWarnings(changed, intake, "").map((warning) => warning.message).join(" ");
+  assert.match(messages, /₦250,000/);
+  assert.match(messages, /3 months/);
+  assert.doesNotMatch(messages, /₦1,800,000/);
+});
+test("a figure found only in the notes is accepted", () => {
+  const changed = { ...sections, proposed_solution: "Weekly calls for 6 weeks" };
+  assert.equal(findFigureWarnings(changed, intake, "Calls for six weeks").length, 0);
+});
+test("a supplied price that was left out is flagged", () => {
+  assert.equal(findFigureWarnings({ ...sections, pricing: "To be agreed" }, intake, "")[0].section, "pricing");
+});
+test("no second warning when a gap already covers the missing figure", () => {
+  assert.deepEqual(findFigureWarnings({ ...sections, pricing: "The price is [NEEDS INPUT]." }, intake, ""), []);
+});
+test("blank answers become gaps even if Claude forgets them", () => {
+  const blank = { ...intake, estimated_pricing: "", proposed_timeline: "" };
+  const result = alignGaps({ ...sections, pricing: "We will discuss this.", timeline: "Soon" }, [], blank, "");
+  assert.deepEqual(result.gaps.map((gap) => gap.field), ["proposed_timeline", "estimated_pricing"]);
+  assert.match(result.sections.pricing, /\[NEEDS INPUT\]/);
+});
+test("a marker without a question gets one, and odd markers are corrected", () => {
+  assert.equal(normaliseMarkers("Cost: [Needs input: price]"), "Cost: [NEEDS INPUT]");
+  const result = alignGaps({ ...sections, next_steps: "Call [needs input]" }, [], intake, "");
+  assert.equal(result.gaps.length, 1);
+  assert.equal(result.gaps[0].section, "next_steps");
+});
+test("a complete proposal gets no gaps", () => {
+  assert.deepEqual(alignGaps(sections, [], intake, "").gaps, []);
+});
+test("only quotes that are really in the notes count as used", () => {
+  const used = [{ section: "pricing", quote: "made up" }, { section: "deliverables", quote: "Yoruba  receipts" }] as const;
+  assert.deepEqual(traceSupportingDetails([...used], "They need yoruba receipts."), { sections: ["deliverables"], unmatched: 1 });
+});
+test("the form accepts blanks but refuses missing essentials and bad emails", () => {
+  const id = "11111111-1111-4111-8111-111111111111";
+  assert.equal(newProposalSchema.safeParse({ id, intake, supporting_material: "" }).success, true);
+  for (const change of [{ client_name: " " }, { company_name: "" }, { client_needs_summary: "" }, { client_email: "nope" }, { date_of_call: "2026-02-31" }, { project_scope: "x".repeat(4001) }]) {
+    assert.equal(newProposalSchema.safeParse({ id, intake: { ...intake, ...change }, supporting_material: "" }).success, false, JSON.stringify(change).slice(0, 60));
+  }
+});

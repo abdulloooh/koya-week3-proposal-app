@@ -34,10 +34,24 @@ The first plan had no logins, and approvers typed their own name. That proved an
 | Login cookie is httpOnly | Page scripts cannot read it. | We cannot use Supabase's browser client, which we do not need. |
 | Client links work without login | Clients should not need an account. | The link itself is the secret, so it is long, random and cancelled if a proposal is reopened. |
 
+## Generating proposals (1 Jan 2027)
+
+| Decision | Why | Trade-off |
+| --- | --- | --- |
+| One list of fields drives the form, validation and prompt | Claude is told exactly what each answer means, and the three can never disagree. | None worth noting. |
+| Plain code checks Claude's reply | A rule in a prompt is a request, not proof. Code checks that every gap has a marker, blank answers are flagged, and quotes from the notes are real. | More code, covered by offline tests. |
+| Unknown figures give a warning, not a block | Matching text can raise false alarms, so a person decides. | A salesperson could ignore a warning. |
+| No automatic retries of Claude | One click is one request, so the limit of 60 an hour counts every attempt. | A brief outage needs a manual click. |
+| The form creates the proposal's ID | A retry after a lost reply opens the saved proposal instead of paying for a second one. | None worth noting. |
+| The client's email is not sent to Claude | It is not needed to write the proposal. | None. |
+| Log shows which sections used the notes, not the words | Useful for tracing without copying client details into the log. | The salesperson compares the exact words with the notes. |
+
 ## Test failures and fixes
 
 - **31 Dec 2026, database rules (offline test):** the first run failed at "begin send" with `approval_mismatch`, and the later sending checks failed as a result. **Root cause:** the latest approval was found by timestamp, and two decisions had the same timestamp in the test database. **Fix:** approvals and events now have a sequence number, which always gives one clear order.
 - **1 Jan 2027, login check (production build):** the build listed the home page as static, meaning one saved copy for everyone. **Root cause:** with the login key missing at build time, the check returned before reading cookies, so Next did not know the page depends on the visitor. **Fix:** always read cookies first. The build now lists the page as dynamic.
+- **1 Jan 2027, notes treated as conflicts (real Claude run):** "needs Yoruba receipts" appeared only in the notes, and Claude flagged it as a conflict with the form. **Root cause:** the prompt said to flag disagreements but never said that extra detail is not a disagreement. **Fix:** the prompt now defines both. Extra details are used, and a real price conflict is still flagged.
+- **1 Jan 2027, duplicate warning:** a section already marked as a gap also got a "figure is missing" warning. **Fix:** the warning is skipped when a gap covers the section, so real warnings stand out.
 
 ## Reflection notes
 

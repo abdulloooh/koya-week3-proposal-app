@@ -1,0 +1,126 @@
+// lib/checks.ts — plain code that checks Claude's work. Asking Claude to follow the rules is not
+// proof that it did, so these checks run on every result. They cost nothing and never call Claude.
+import { FIELD_LIST, type Intake } from "./fields.ts";
+import { GAP_MARKER, SECTION_KEYS, SECTION_TITLES, type Gap, type SectionKey, type Sections } from "./types.ts";
+
+// ---- Gaps: the marker in the text and the list of questions must agree ------------------------
+
+// Changes variations such as "[Needs input: price]" to the exact marker the database looks for.
+export function normaliseMarkers(text: string): string {
+  return text.replace(/\[\s*needs[\s_]+input[^\]]*\]/gi, GAP_MARKER);
+}
+
+// Repairs one section so that every gap has a marker and every marker has a gap.
+export function alignSectionGaps(
+  key: SectionKey, rawText: string, gaps: Gap[],
+): { text: string; gaps: Gap[] } {
+  let text = normaliseMarkers(rawText).trim();
+  const own = gaps.filter((gap) => gap.section === key);
+  if (own.length > 0 && !text.includes(GAP_MARKER)) {
+    text += `\n\n${GAP_MARKER} ${own.map((gap) => gap.question).join(" ")}`;
+  }
+  if (own.length === 0 && text.includes(GAP_MARKER)) {
+    own.push({
+      section: key, field: "other", kind: "missing",
+      question: `What should replace ${GAP_MARKER} in ${SECTION_TITLES[key]}?`,
+    });
+  }
+  return { text, gaps: own };
+}
+
+// Does the same for a whole new proposal. It also catches blank answers Claude did not mention.
+export function alignGaps(
+  sections: Sections, gaps: Gap[], intake: Intake, supportingMaterial: string,
+): { sections: Sections; gaps: Gap[] } {
+  const all = [...gaps];
+  if (supportingMaterial.trim() === "") {
+    // With no notes, a blank answer cannot have come from anywhere else, so it must be a gap.
+    // (With notes, Claude may have found the answer there, which the figure check below covers.)
+    for (const field of FIELD_LIST) {
+      if (!field.section || intake[field.key].trim() !== "") continue;
+      if (all.some((gap) => gap.field === field.key)) continue;
+      all.push({
+        section: field.section, field: field.key, kind: "missing",
+        question: `What is the ${field.label.toLowerCase()}?`,
+      });
+    }
+  }
+  const result = { sections: { ...sections }, gaps: [] as Gap[] };
+  for (const key of SECTION_KEYS) {
+    const fixed = alignSectionGaps(key, sections[key], all);
+    result.sections[key] = fixed.text;
+    result.gaps.push(...fixed.gaps);
+  }
+  return result;
+}
+
+// ---- Figures: prices and durations must come from the input -----------------------------------
+
+const NUMBER_WORDS: Record<string, number> = {
+  one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+  eleven: 11, twelve: 12,
+};
+const MULTIPLIERS: Record<string, number> = { k: 1e3, thousand: 1e3, m: 1e6, million: 1e6 };
+
+// Reads "1,800,000", "1.8m", "1.8 million" and "four" as plain numbers, so they can be compared.
+export function readNumbers(text: string): number[] {
+  const numbers: number[] = [];
+  for (const match of text.toLowerCase().matchAll(/(\d[\d,]*(?:\.\d+)?)(?:\s*(k|m|thousand|million)\b)?/g)) {
+    const value = Number(match[1].replace(/,/g, "")) * (MULTIPLIERS[match[2]] ?? 1);
+    if (Number.isFinite(value)) numbers.push(Math.round(value * 100) / 100);
+  }
+  for (const match of text.toLowerCase().matchAll(/\b[a-z]+\b/g)) {
+    if (Object.hasOwn(NUMBER_WORDS, match[0])) numbers.push(NUMBER_WORDS[match[0]]);
+  }
+  return numbers;
+}
+
+// Money: a currency sign or code next to a number. Time: a number next to a unit such as "weeks".
+const MONEY = /(?:₦|\$|£|€|\bngn|\busd|\bgbp|\beur)\s*\d[\d,.]*(?:\s*(?:k|m|thousand|million)\b)?|\d[\d,.]*(?:\s*(?:k|m|thousand|million))?\s*(?:naira|dollars|pounds|euros|ngn|usd|gbp|eur)\b/gi;
+const DURATION = /\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?:\s*(?:-|–|to)\s*(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve))?[\s-]*(?:working |business )?(?:hour|day|week|month|year)s?\b/gi;
+
+export type Warning = { section: SectionKey; message: string };
+
+// Lists figures to double-check. These are warnings, not blocks: matching text can raise a false
+// alarm, and a person should decide. They are worked out on each view, so they are never stale.
+export function findFigureWarnings(sections: Sections, intake: Intake, supportingMaterial: string): Warning[] {
+  const warnings: Warning[] = [];
+  const known = new Set(readNumbers([...Object.values(intake), supportingMaterial].join("\n")));
+
+  for (const section of SECTION_KEYS) {
+    const text = sections[section];
+    const found = [...(text.match(MONEY) ?? []), ...(text.match(DURATION) ?? [])].map((figure) => figure.trim());
+    for (const figure of new Set(found)) {
+      if (readNumbers(figure).some((number) => !known.has(number))) {
+        warnings.push({ section, message: `"${figure}" is not in the intake or the notes. Check where it came from.` });
+      }
+    }
+  }
+
+  // The other direction: a figure the salesperson supplied that the proposal left out.
+  const supplied = [["pricing", intake.estimated_pricing], ["timeline", intake.proposed_timeline]] as const;
+  for (const [section, answer] of supplied) {
+    // A marker means a gap already asks about this section, so a second warning would be noise.
+    if (sections[section].includes(GAP_MARKER)) continue;
+    const used = new Set(readNumbers(sections[section]));
+    if (readNumbers(answer).some((number) => !used.has(number))) {
+      warnings.push({ section, message: "A figure from the intake form is missing here. Check that this section is right." });
+    }
+  }
+  return warnings;
+}
+
+// ---- Supporting notes: a detail only counts as "used" if the quote is really in the notes -----
+
+const flatten = (text: string) => text.toLowerCase().replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/\s+/g, " ").trim();
+
+export function traceSupportingDetails(
+  used: { section: SectionKey; quote: string }[], supportingMaterial: string,
+): { sections: SectionKey[]; unmatched: number } {
+  const notes = flatten(supportingMaterial);
+  const real = used.filter(({ quote }) => flatten(quote) !== "" && notes.includes(flatten(quote)));
+  return {
+    sections: SECTION_KEYS.filter((key) => real.some((detail) => detail.section === key)),
+    unmatched: used.length - real.length,
+  };
+}

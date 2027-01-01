@@ -11,6 +11,28 @@ export const SECTION_KEYS = [
 ] as const;
 export type SectionKey = (typeof SECTION_KEYS)[number];
 
+export type Sections = Record<SectionKey, string>;
+
+export const SECTION_TITLES: Record<SectionKey, string> = {
+  introduction: "Introduction",
+  proposed_solution: "Proposed Solution",
+  deliverables: "Deliverables",
+  timeline: "Timeline",
+  pricing: "Pricing",
+  next_steps: "Next Steps",
+};
+
+// Written in the text wherever a detail is missing. The database looks for exactly this marker.
+export const GAP_MARKER = "[NEEDS INPUT]";
+
+// An open question the salesperson must answer before the proposal can be approved.
+export type Gap = {
+  section: SectionKey;
+  field: string; // the intake field it is about, or "other"
+  kind: "missing" | "conflict";
+  question: string;
+};
+
 export type ProposalStatus =
   | "draft"
   | "pending_approval"
