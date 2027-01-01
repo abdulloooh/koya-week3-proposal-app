@@ -2,12 +2,14 @@
 // The database function makes the real decision: it checks the role, status, revision and gaps in
 // one locked step, so a double click or an old tab cannot skip anything.
 import { z } from "zod";
+import { alertFailure } from "@/lib/alerts";
 import { requireApiUser } from "@/lib/auth";
 import { findUnanswered } from "@/lib/checks";
 import { runDb } from "@/lib/db";
 import { sendApprovalAlert } from "@/lib/email";
 import { logEvent } from "@/lib/events";
 import { loadProposal } from "@/lib/proposals";
+import { shouldFail } from "@/lib/simulate";
 import { explainRefusal, type ApprovalStep } from "@/lib/status-text";
 import { TRANSITIONS } from "@/lib/transitions";
 import { statusChangeSchema } from "@/lib/validation";
@@ -51,15 +53,18 @@ export async function POST(request: Request, { params }: RouteContext<"/api/prop
     return reply(409, message);
   }
 
-  const saved = await runDb<{ ok: boolean; code?: string; message?: string }>("changing the status", (db) =>
+  const saved = await shouldFail("approval_save")
+    ? { ok: false as const, error: "Simulated: the approval step could not be saved" }
+    : await runDb<{ ok: boolean; code?: string; message?: string }>("changing the status", (db) =>
     db.rpc("change_proposal_status", {
       p_proposal_id: id, p_actor_id: user.id, p_expected_revision: input.data.revision, p_action: action, p_note: input.data.note,
     }),
   );
   if (!saved.ok) {
     const message = `The latest attempt to ${action} this proposal was not saved. Its status has not changed. Please try again.`;
-    await recordApprovalFailure(id, user.id, action, message, saved.error);
-    return reply(503, message);
+    const logged = await recordApprovalFailure(id, user.id, action, message, saved.error, { action });
+    alertFailure({ proposalId: id, companyName: intake.company_name, actorId: user.id, step: action, detail: saved.error });
+    return reply(503, logged.ok ? message : `${message} This failure could not be added to the log.`);
   }
   if (saved.data.code === "wrong_status" || saved.data.code === "stale") {
     // Someone else acted first. Say who did what, instead of only naming the current status.
@@ -77,17 +82,17 @@ export async function POST(request: Request, { params }: RouteContext<"/api/prop
       await logEvent({ proposalId: id, actorId: user.id, step: "approval_alert", status: "success", message: "The approver was emailed" });
     } else {
       const message = "The proposal is waiting for approval, but the email to the approver failed. Tell them yourself.";
-      await recordApprovalFailure(id, user.id, "approval_alert", message, alert.detail);
+      await recordApprovalFailure(id, user.id, "approval_alert", message, alert.detail, null);
     }
   }
   return Response.json({ ok: true });
 }
 
 // Logs the failure and saves a banner on the proposal. The next successful step clears it.
-async function recordApprovalFailure(id: string, actorId: string, step: string, message: string, detail: string) {
-  await runDb<{ ok: boolean }>("recording the failure", (db) =>
+async function recordApprovalFailure(id: string, actorId: string, step: string, message: string, detail: string, retry: { action: string } | null) {
+  return runDb<{ ok: boolean }>("recording the failure", (db) =>
     db.rpc("record_failure", {
-      p_proposal_id: id, p_actor_id: actorId, p_step: step, p_key: "approval", p_message: message, p_error_message: detail, p_retry: null,
+      p_proposal_id: id, p_actor_id: actorId, p_step: step, p_key: "approval", p_message: message, p_error_message: detail, p_retry: retry,
     }),
   );
 }

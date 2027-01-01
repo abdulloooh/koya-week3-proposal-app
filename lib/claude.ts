@@ -4,6 +4,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import type { z } from "zod";
 import { runDb } from "./db";
+import { shouldFail } from "./simulate";
 import { FIELD_LIST, type Intake } from "./fields";
 import { GAP_MARKER, SECTION_KEYS, type SectionKey } from "./types";
 import {
@@ -84,6 +85,8 @@ async function reserveCall(actorId: string, proposalId: string | null, purpose: 
   );
 }
 
+const CUT_OFF = "Claude's reply was cut off, so it was not used. Please try again.";
+
 // Makes one Claude request and returns data only if the reply is complete and valid.
 async function askClaude<Schema extends z.ZodType>(options: {
   actorId: string;
@@ -93,6 +96,10 @@ async function askClaude<Schema extends z.ZodType>(options: {
   content: string;
   schema: Schema;
 }): Promise<ClaudeResult<z.infer<Schema>>> {
+  // A failure chosen for testing. Checked before the limit, so it uses no allowance and no money.
+  if (await shouldFail("claude_error")) return { ok: false, code: "api_error", message: "Claude is unavailable right now. Please try again.", detail: "Simulated: Claude unavailable" };
+  if (await shouldFail("claude_cutoff")) return { ok: false, code: "incomplete", message: CUT_OFF, detail: "Simulated: stop_reason max_tokens" };
+
   const reserved = await reserveCall(options.actorId, options.proposalId, options.purpose);
   if (!reserved.ok) {
     return { ok: false, code: "database", message: "The database is unavailable, so nothing was generated. Please try again.", detail: reserved.error };
@@ -121,7 +128,7 @@ async function askClaude<Schema extends z.ZodType>(options: {
   // Only "end_turn" means Claude finished. A cut-off or refused reply is never used.
   if (reply.stop_reason !== "end_turn") {
     const message =
-      reply.stop_reason === "max_tokens" ? "Claude's reply was cut off, so it was not used. Please try again."
+      reply.stop_reason === "max_tokens" ? CUT_OFF
       : reply.stop_reason === "refusal" ? "Claude declined to write this. Check the wording of the input and try again."
       : "Claude did not finish its reply, so it was not used. Please try again.";
     return { ok: false, code: "incomplete", message, detail: `stop_reason: ${reply.stop_reason}` };

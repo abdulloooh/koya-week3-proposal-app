@@ -1,5 +1,6 @@
 // app/api/proposals/route.ts — creates a proposal: check the form, ask Claude, check the reply, save.
 // Nothing is saved unless every step succeeds.
+import { alertFailure } from "@/lib/alerts";
 import { requireApiUser } from "@/lib/auth";
 import { alignGaps, isSameClient, traceSupportingDetails } from "@/lib/checks";
 import { generateProposal } from "@/lib/claude";
@@ -52,7 +53,9 @@ export async function POST(request: Request) {
 
   const fail = async (status: number, message: string, detail: string, alreadyLogged = false) => {
     if (!alreadyLogged) {
-      await logEvent({ actorId: user.id, step: "generate", status: "failure", message: `Proposal not created. ${message}`, errorMessage: detail });
+      const logged = await logEvent({ actorId: user.id, step: "generate", status: "failure", message: `Proposal not created. ${message}`, errorMessage: detail });
+      alertFailure({ proposalId: null, companyName: intake.company_name, actorId: user.id, step: "generate", detail });
+      if (!logged.ok) message += " This failure could not be added to the log.";
     }
     return Response.json({ ok: false, message }, { status });
   };

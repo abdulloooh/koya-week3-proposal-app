@@ -65,6 +65,7 @@ export function IntakeForm({ salespersonName, startWith }: Props) {
       setErrors(result.fields ?? {});
       setDuplicateId(result.duplicate_id ?? "");
       setFailure(result.message);
+      router.refresh(); // updates the "Test a failure" panel; the typed answers stay
     } catch {
       setFailure("The connection was lost. Your answers are still here, and it is safe to try again.");
     }

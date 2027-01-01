@@ -1,6 +1,7 @@
 // app/proposals/new/page.tsx — page holding the intake form. Salespeople only.
 import Link from "next/link";
 import { AppHeader } from "@/components/app-header";
+import { FailureTesting } from "@/components/failure-testing";
 import { NoPermission } from "@/components/no-permission";
 import { requirePageUser } from "@/lib/auth";
 import { logEvent } from "@/lib/events";
@@ -39,6 +40,7 @@ export default async function NewProposalPage({ searchParams }: PageProps<"/prop
         </details>
         {/* A new "key" makes React start a fresh form when a different sample is chosen. */}
         <IntakeForm key={sample ? String(sampleName) : "blank"} salespersonName={user.full_name} startWith={sample} />
+        <FailureTesting role={user.role} />
       </main>
     </>
   );

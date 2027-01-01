@@ -42,6 +42,8 @@ lib/
   events.ts                        # event logging
   email.ts                         # Resend email from template
   proposal-pdf.tsx                 # PDF layout
+  simulate.ts, simulations.ts      # failures a reviewer can trigger on purpose
+  alerts.ts                        # emails the team when a step fails
   public-proposal.ts               # the only details a client may see
 assets/fonts/                      # PDF font that includes the naira sign
 supabase-setup.sql                 # first database setup
@@ -100,7 +102,7 @@ All are server-side. Do not use any `NEXT_PUBLIC_` secret.
 - `EMAIL_FROM`: `Koya Talent <onboarding@resend.dev>` for sandbox.
 - `DEMO_RECIPIENT_EMAIL`: the email Abdullah registered with Resend. All client emails and owner alerts go here, because the public demo must not email arbitrary people.
 - `APP_BASE_URL` (optional override): base URL for client links. If empty, use `https://` + Vercel's `VERCEL_PROJECT_PRODUCTION_URL` on Vercel, and `http://localhost:3000` locally.
-- `ENABLE_FAILURE_SIMULATION`: optional; local failure tests only.
+- `ENABLE_FAILURE_SIMULATION`: `true` shows a "Test a failure" panel to signed-in people. On while the project is reviewed, so reviewers can test failures themselves. Leave it empty in a real production site.
 
 ## Hard rules
 1. **Secrets:** never commit or print secrets. `.env.local` and `.env*` must be in `.gitignore`, with `!.env.example` allowed. Before every commit, check `git diff --cached --name-only` and scan staged changes for keys. If a secret is ever committed, stop and tell me immediately so the key can be revoked.

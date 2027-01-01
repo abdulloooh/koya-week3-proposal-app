@@ -87,6 +87,11 @@ The first plan had no logins, and approvers typed their own name. That proved an
 | The PDF is made before the email goes | A client should never get a link to a broken document. | Sending takes slightly longer. |
 | No follow-up or correction emails | The brief ends at delivery, and the client can reply to the email. A sent proposal stays exactly as it was approved. | A mistake found after sending needs a new proposal. A "create a corrected version" button is the next improvement. |
 | The demo inbox address is masked on screen | It is a personal address and the app will be shown in a video. | The full address is only in the database. |
+| Reviewers can trigger failures on the live site, from a visible panel | Failure handling is a main part of this project, and it is hard to see otherwise. A server setting is the master switch, and only signed-in people see the panel. | A real production site must leave the setting off. |
+| A simulated failure affects one step, in one browser | It is kept in that person's cookie for 15 minutes at most, so it cannot disturb anyone else. | It tests our handling, not the outside service itself. |
+| Failure alerts are limited to one per step every 10 minutes | Repeated retries should not flood the inbox, or people stop reading alerts. | A second, different cause within 10 minutes appears only in the app. |
+| A failed alert is only logged | Alerting about a failed alert could go on forever. | If email is down, the app is the only place that shows it. |
+| The app cannot report its own outage | If the website is down, none of its code runs. | An outside uptime monitor would be the next step. |
 | Supporting material is pasted text, not a file upload | The brief asks for relevant use of the material, not for uploads. Files would add parsing, size limits and storage of client documents. | The salesperson must copy text out of a document. |
 | Warnings do not block submission, but gaps do | A gap is known to be unfinished. A warning can be a false alarm, so a person decides. | A careless team could ignore warnings. |
 
@@ -121,6 +126,7 @@ Any section that still contains `[NEEDS INPUT]` is blocked too.
 - **1 Jan 2027, confusing refusal (found by hand):** approving a proposal that had just been withdrawn said only that the action was "not allowed while the proposal is draft". **Root cause:** the message described the database's state, not what happened to the person. **Fix:** it now names who acted first and when, and keeps the typed note.
 - **1 Jan 2027, deleted timeline could be submitted (found by hand):** deleting [NEEDS INPUT] without answering removed the blocker and left only a warning. **Root cause:** the block looked for the marker, not for the answer. **Fix:** a section with no price or no timeline now blocks submission. The first fix still accepted "the timeline is 1", because any number counted. The second fix accepted only set wordings, so it wrongly blocked "before q2 of this year". **Final fix:** block only text that clearly has no answer, and leave unusual wording to the approver.
 - **1 Jan 2027, PDF layout:** the footer was missing and a section title could sit alone at the bottom of a page. **Root cause:** a line spacing setting on the whole page made the PDF library drop the footer, and its "keep with next" option did not hold for short paragraphs. Checking only that a PDF existed would have missed both. **Fix:** spacing is set on the text, and each title is grouped with its first paragraph.
+- **1 Jan 2027, blank page during a login outage:** with the login service unavailable, pages hung instead of explaining. **Root cause:** the library retries for about 30 seconds on its own. **Fix:** the check stops after 8 seconds and says that sign-in is unavailable. An outage is no longer treated as being signed out.
 
 ## Reflection notes
 

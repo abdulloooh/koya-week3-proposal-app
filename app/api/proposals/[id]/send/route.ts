@@ -3,6 +3,7 @@
 // The database decides whether sending is allowed. This file never decides from the page's word.
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
+import { alertFailure } from "@/lib/alerts";
 import { getAppUrl } from "@/lib/app-url";
 import { requireApiUser } from "@/lib/auth";
 import { buildClientEmail } from "@/lib/client-email";
@@ -10,6 +11,7 @@ import { runDb } from "@/lib/db";
 import { sendClientEmail } from "@/lib/email";
 import { createPdf } from "@/lib/proposal-pdf";
 import { loadFinalById } from "@/lib/public-proposal";
+import { shouldFail } from "@/lib/simulate";
 
 export const maxDuration = 60;
 
@@ -33,12 +35,24 @@ export async function POST(_request: Request, { params }: RouteContext<"/api/pro
   if (proposal?.status === "approved") {
     const pdf = await createPdf(proposal);
     const message = pdf.ok ? "The PDF was created" : "The PDF could not be created, so nothing was sent. The proposal is still approved.";
-    const logged = await runDb<{ ok: boolean }>("recording the PDF", (db) => pdf.ok
+    // For testing: pretend that the activity log cannot be reached.
+    const logged = pdf.ok && await shouldFail("activity_log") ? { ok: false as const, error: "Simulated: log unavailable" } : await runDb<{ ok: boolean }>("recording the PDF", (db) => pdf.ok
       ? db.rpc("record_success", { p_proposal_id: id, p_actor_id: user.id, p_step: "create_pdf", p_key: "pdf", p_message: message })
       : db.rpc("record_failure", { p_proposal_id: id, p_actor_id: user.id, p_step: "create_pdf", p_key: "pdf", p_message: message, p_error_message: pdf.detail, p_retry: null }));
-    if (!pdf.ok) return reply(500, message);
+    if (!pdf.ok) {
+      alertFailure({ proposalId: id, companyName: proposal.company_name, actorId: user.id, step: "create_pdf", detail: pdf.detail });
+      return reply(500, message);
+    }
     // An email we cannot record would be untraceable, so stop while stopping is still possible.
-    if (!logged.ok) return reply(503, "The activity log could not be saved, so nothing was sent. Please try again.");
+    if (!logged.ok) {
+      const stopped = "The activity log could not be saved, so nothing was sent. The proposal is still approved. Please try again.";
+      // Try once more to leave a trace. If the database is really down, this fails too, and the
+      // message on screen and the server console are all that is left.
+      await runDb<{ ok: boolean }>("recording the stopped delivery", (db) =>
+        db.rpc("record_failure", { p_proposal_id: id, p_actor_id: user.id, p_step: "send_email", p_key: "send", p_message: stopped, p_error_message: logged.error, p_retry: null }));
+      alertFailure({ proposalId: id, companyName: proposal.company_name, actorId: user.id, step: "send_email", detail: logged.error });
+      return reply(503, stopped);
+    }
   }
 
   // 2. The database checks status, approval, questions and client email, and refuses a second click.
@@ -71,6 +85,7 @@ export async function POST(_request: Request, { params }: RouteContext<"/api/pro
     return reply(500, "The email was accepted, but that could not be saved here. Wait 2 minutes, then click the send button again. It will only correct the record, not send a second email.");
   }
   if (result.ok) return Response.json({ ok: true, message: "The email was accepted for delivery." });
+  alertFailure({ proposalId: id, companyName: proposal.company_name, actorId: user.id, step: "send_email", detail: result.detail });
   return reply(502, result.unknown
     ? "We could not confirm whether the email was sent. The proposal is still approved. Click Retry sending: it cannot send a second copy."
     : "The email was not sent. The proposal is still approved. Fix the problem, then click Retry sending.");

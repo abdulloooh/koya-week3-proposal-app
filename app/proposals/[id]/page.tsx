@@ -5,6 +5,7 @@ import { z } from "zod";
 import { ActivityLog, type ActivityEvent } from "@/components/activity-log";
 import { AppHeader } from "@/components/app-header";
 import { ApprovalHistory, type ApprovalRow } from "@/components/approval-history";
+import { FailureTesting } from "@/components/failure-testing";
 import { Messages } from "@/components/messages";
 import { StatusBadge } from "@/components/status-badge";
 import { SubmittedAnswers } from "@/components/submitted-answers";
@@ -19,7 +20,7 @@ import { runDb } from "@/lib/db";
 import { loadProposal } from "@/lib/proposals";
 import { describeStatus, explainSteps } from "@/lib/status-text";
 import { formatDate, formatWat } from "@/lib/time";
-import { allowedActions } from "@/lib/transitions";
+import { allowedActions, TRANSITIONS, type StatusAction } from "@/lib/transitions";
 import { SECTION_KEYS, SECTION_TITLES } from "@/lib/types";
 import { ApprovalPanel } from "./approval-panel";
 import { ClientDetails } from "./client-details";
@@ -79,7 +80,10 @@ export default async function ProposalPage({ params }: PageProps<"/proposals/[id
   const unanswered = findUnanswered(sections);
   const mustFix = gaps.length + unanswered.length + (intake.client_email ? 0 : 1);
   const deciding = user.role === "approver" && proposal.status === "pending_approval";
-  const approvalFailure = proposal.failures.approval;
+  // Shown to whoever can do something about it: the person whose step failed, or the salesperson
+  // when only the alert email failed.
+  const failedStep = proposal.failures.approval?.retry?.action as StatusAction | undefined;
+  const approvalFailure = (failedStep ? TRANSITIONS[failedStep]?.role : "salesperson") === user.role ? proposal.failures.approval : null;
   const isFinal = proposal.status === "approved" || proposal.status === "sent";
   // An attempt made before the latest approval belongs to an older version, so leave it out.
   const delivery = deliveryResult.data.find((row) => row.created_at > (approvals[0]?.created_at ?? ""));
@@ -114,7 +118,7 @@ export default async function ProposalPage({ params }: PageProps<"/proposals/[id
           info={describeStatus(proposal.status, user.role, approvals[0])}
           actions={allowedActions(proposal.status, user.role)} mustFix={mustFix}
         />
-        {approvalFailure && user.role === "salesperson" && (
+        {approvalFailure && (
           <p role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800">
             {approvalFailure.message} <span className="text-xs">({formatWat(approvalFailure.at)})</span>
           </p>
@@ -203,6 +207,7 @@ export default async function ProposalPage({ params }: PageProps<"/proposals/[id
         <SubmittedAnswers intake={intake} notes={proposal.supporting_material} notesUsed={notesTrace?.message.replace("Supporting notes used in: ", "")} />
         <ApprovalHistory approvals={approvals} />
         <ActivityLog events={events} />
+        <FailureTesting role={user.role} />
       </main>
     </>
   );

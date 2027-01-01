@@ -10,10 +10,11 @@ export async function AppHeader({ user }: { user: CurrentUser }) {
   );
   return (
     <header className="border-b border-slate-200 bg-white">
-      <div className="mx-auto flex max-w-4xl items-center justify-between gap-4 px-4 py-3 text-sm">
-        <nav className="flex items-center gap-5">
+      <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 text-sm">
+        <nav className="flex flex-wrap items-center gap-x-5 gap-y-1">
           <Link href="/" className="font-semibold">Koya Talent Proposals</Link>
           <Link href="/approvals" className="underline">Approvals ({waiting.ok ? waiting.data.length : "?"})</Link>
+          <Link href="/activity" className="underline">Activity</Link>
         </nav>
         <div className="flex items-center gap-3">
           <span>

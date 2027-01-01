@@ -3,12 +3,15 @@
 import "server-only";
 import { z } from "zod";
 import { getAppUrl } from "./app-url";
+import { shouldFail } from "./simulate";
 
 const TIMEOUT_MS = 10_000;
 
 // "detail" goes in the activity log. It never contains a key or an email address.
 // "unknown" means Resend may have accepted the email although we never got a clear answer.
 export type EmailResult = { ok: true; messageId: string } | { ok: false; unknown: boolean; detail: string };
+
+const SIMULATED: EmailResult = { ok: false, unknown: false, detail: "Simulated: Resend refused the email" };
 
 // Resend remembers this key for 24 hours and ignores a repeat, so a retry cannot send twice.
 type Message = { subject: string; text: string; idempotencyKey?: string };
@@ -46,11 +49,27 @@ async function sendEmail({ idempotencyKey, ...message }: Message): Promise<Email
 
 // Sends the proposal email. In this demo it also goes to DEMO_RECIPIENT_EMAIL, not to the client.
 export async function sendClientEmail(email: { subject: string; text: string }, idempotencyKey: string): Promise<EmailResult> {
+  if (await shouldFail("client_email")) return SIMULATED;
   return sendEmail({ ...email, idempotencyKey });
+}
+
+// Tells the team that a step failed. Names the step and links to it; no client text or notes.
+export async function sendFailureAlert(failure: { proposalId: string | null; companyName: string; step: string; detail: string }): Promise<EmailResult> {
+  const company = failure.companyName.replace(/\s+/g, " ");
+  return sendEmail({
+    subject: `Failed: ${failure.step} for ${company}`,
+    text: [
+      `The step "${failure.step}" failed for ${company}.`,
+      `Reason: ${failure.detail}`,
+      `See what happened here: ${getAppUrl()}${failure.proposalId ? `/proposals/${failure.proposalId}` : "/activity?show=failure"}`,
+      "The app shows the failure and how to try again.",
+    ].join("\n\n"),
+  });
 }
 
 // Tells the approver that something is waiting. Plain text, so nothing typed can act as HTML.
 export async function sendApprovalAlert(proposal: { id: string; companyName: string; submittedBy: string; hasMessage: boolean }): Promise<EmailResult> {
+  if (await shouldFail("approval_email")) return SIMULATED;
   return sendEmail({
     subject: `Approval needed: proposal for ${proposal.companyName.replace(/\s+/g, " ")}`,
     text: [

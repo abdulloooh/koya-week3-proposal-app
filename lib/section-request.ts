@@ -35,7 +35,7 @@ export async function refuseIfOutdated(
   user: CurrentUser, proposal: Proposal, revision: number, step: string,
 ): Promise<Response | null> {
   const problem =
-    proposal.status !== "draft" ? { code: "locked", message: "This proposal is locked. Only drafts can be changed." }
+    proposal.status !== "draft" ? { code: "locked", message: `This proposal is ${proposal.status.replace("_", " ")}, so it is locked. Only drafts can be changed.` }
     : proposal.revision !== revision ? { code: "stale", message: "This proposal changed since you opened it. Refresh the page and try again." }
     : null;
   if (!problem) return null;

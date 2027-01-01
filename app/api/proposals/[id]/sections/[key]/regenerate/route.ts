@@ -1,5 +1,6 @@
 // app/api/proposals/[id]/sections/[key]/regenerate/route.ts — asks Claude to rewrite one section.
 // The old text is replaced only after a complete, valid reply. Any failure leaves it untouched.
+import { alertFailure } from "@/lib/alerts";
 import { alignSectionGaps, keepUnansweredGaps } from "@/lib/checks";
 import { rewriteSection } from "@/lib/claude";
 import { runDb } from "@/lib/db";
@@ -29,6 +30,7 @@ export async function POST(request: Request, { params }: RouteContext<"/api/prop
         p_message: message, p_error_message: detail, p_retry: { instruction },
       }),
     );
+    alertFailure({ proposalId: proposal.id, companyName: proposal.intake.company_name, actorId: user.id, step: "regenerate_section", detail });
     const note = recorded.ok ? "" : " This failure could not be added to the log.";
     return reply(status, message + note);
   };

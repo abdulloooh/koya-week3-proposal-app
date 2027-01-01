@@ -4,7 +4,7 @@
 // the only lock: each page and API route checks the user and role again.
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { AUTH_COOKIE_OPTIONS, getAuthSettings } from "@/lib/auth-cookies";
+import { AUTH_COOKIE_OPTIONS, checkLogin, getAuthSettings, type LoginCheck } from "@/lib/auth-cookies";
 
 // Open without a login: the login page, the login action, and client proposal links.
 function isPublic(path: string): boolean {
@@ -17,7 +17,7 @@ export async function proxy(request: NextRequest) {
   if (isPublic(path)) return NextResponse.next({ request });
 
   let response = NextResponse.next({ request });
-  let signedIn = false;
+  let login: LoginCheck = { state: "signed_out" };
 
   const settings = getAuthSettings();
   if (settings) {
@@ -35,18 +35,21 @@ export async function proxy(request: NextRequest) {
         },
       },
     });
-    const { data, error } = await supabase.auth.getClaims();
-    signedIn = !error && Boolean(data);
+    login = await checkLogin(supabase);
   }
-  if (signedIn) return response;
+  if (login.state === "signed_in") return response;
+  const serviceDown = login.state === "unavailable"; // not the same as being signed out
 
   // API callers get a clear error; people get the login page and return here afterwards.
   if (path.startsWith("/api/")) {
-    return NextResponse.json({ ok: false, message: "Please sign in first." }, { status: 401 });
+    return serviceDown
+      ? NextResponse.json({ ok: false, message: "The sign-in service is not answering, so nothing was changed. Please try again in a few minutes." }, { status: 503 })
+      : NextResponse.json({ ok: false, message: "Please sign in first." }, { status: 401 });
   }
-  const login = new URL("/login", request.url);
-  login.searchParams.set("next", path + request.nextUrl.search);
-  return NextResponse.redirect(login);
+  const loginPage = new URL("/login", request.url);
+  loginPage.searchParams.set("next", path + request.nextUrl.search);
+  if (serviceDown) loginPage.searchParams.set("problem", "unavailable");
+  return NextResponse.redirect(loginPage);
 }
 
 // Skip files that hold no data, such as scripts, styles and the icon.

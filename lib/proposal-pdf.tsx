@@ -2,6 +2,7 @@
 import "server-only";
 import path from "node:path";
 import { Document, Font, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
+import { shouldFail } from "./simulate";
 import { parseBlocks, type Block } from "./section-blocks";
 import type { PublicProposal } from "./public-proposal";
 import { formatDate, formatWat } from "./time";
@@ -91,6 +92,7 @@ function ProposalDocument({ proposal }: { proposal: PublicProposal }) {
 
 // Returns a result instead of throwing, so each caller must decide what to tell the person.
 export async function createPdf(proposal: PublicProposal): Promise<{ ok: true; file: Buffer } | { ok: false; detail: string }> {
+  if (await shouldFail("pdf")) return { ok: false, detail: "Simulated: the PDF could not be created" };
   try {
     return { ok: true, file: await renderToBuffer(<ProposalDocument proposal={proposal} />) };
   } catch (error) {

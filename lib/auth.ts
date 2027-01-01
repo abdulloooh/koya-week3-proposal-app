@@ -5,7 +5,7 @@ import "server-only";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { AUTH_COOKIE_OPTIONS, getAuthSettings } from "./auth-cookies";
+import { AUTH_COOKIE_OPTIONS, checkLogin, getAuthSettings } from "./auth-cookies";
 import { runDb } from "./db";
 import { logEvent } from "./events";
 import type { CurrentUser, Role } from "./types";
@@ -50,10 +50,9 @@ export async function findProfile(userId: string): Promise<UserLookup> {
 export async function getCurrentUser(): Promise<UserLookup> {
   const auth = await getAuthClient();
   if (!auth) return { status: "signed_out" };
-  // getClaims checks the login's signature, so an edited cookie is rejected.
-  const { data, error } = await auth.auth.getClaims();
-  if (error || !data) return { status: "signed_out" };
-  return findProfile(data.claims.sub);
+  const login = await checkLogin(auth);
+  if (login.state === "unavailable") return { status: "error" };
+  return login.state === "signed_in" ? findProfile(login.userId) : { status: "signed_out" };
 }
 
 // For pages: returns the user, or sends the visitor to the login page.
