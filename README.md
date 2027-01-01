@@ -35,7 +35,7 @@ One Next.js app does everything: pages, server code, PDF and email. There are no
 - Row Level Security is on for every table with no public rules, so browsers cannot read the database at all. Only our server can, with the secret key.
 - The publishable key is used only on the server to check logins. It cannot read any table.
 - Client links use a long random code. They show only approved text and stop working if the proposal is reopened.
-- Emails in this demo go only to the owner's own inbox, never to the client address.
+- Emails are really sent, but in this demo they all go to the owner's inbox, never to the client, the approver or a reviewer. The email service's test mode allows nothing else until a domain is verified. Reviewers can read the client email and open the link in the app, and **Activity** shows whether each email was accepted.
 
 ## Limits
 

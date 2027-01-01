@@ -13,6 +13,19 @@ On the **New proposal** page, open **Try it with sample answers** and choose one
 
 The form opens filled in, and nothing is sent to Claude until you click **Generate proposal**. All samples use the same client, so after the first one the app asks whether you meant to create another.
 
+## Checking emails
+
+Emails are really sent, but all of them go to the owner's inbox. The email service (Resend) is in test mode, which delivers only to the account owner until a domain is verified. You can check each one in the app:
+
+| Email | Where to look |
+| --- | --- |
+| To the client | The proposal page shows the full email. After sending, **Open client page** opens the link it contains |
+| To the approver | The proposal is listed under **Approvals** |
+| To the salesperson | The decision and note are on the proposal page |
+| Failure alert | The failure is under **Activity → Failures** |
+
+**Activity** also shows whether the email service accepted each email.
+
 ## Testing failures
 
 Open a proposal, or **New proposal**, and expand **Test a failure (for reviewers)** at the bottom. Pick one, then do the step it names on the same proposal. It fails once, switches itself off, and a retry works.
