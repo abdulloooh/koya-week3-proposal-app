@@ -140,7 +140,7 @@ export default async function ProposalPage({ params }: PageProps<"/proposals/[id
         {isFinal && (
           <DeliveryPanel
             proposalId={id} sent={proposal.status === "sent"} canSend={user.role === "salesperson"}
-            email={buildClientEmail(intake, clientLink ?? "[private link, created when you send]")}
+            email={buildClientEmail(intake, clientLink ?? "[private link, created when you send]", sections.introduction)}
             intended={intake.client_email} actual={maskEmail(process.env.DEMO_RECIPIENT_EMAIL ?? "")}
             link={clientLink} summary={deliverySummary}
             // Only the newest problem. An older one, already passed on a later try, would just confuse.

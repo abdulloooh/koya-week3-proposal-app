@@ -73,7 +73,7 @@ export async function POST(_request: Request, { params }: RouteContext<"/api/pro
   if (!proposal || !data.delivery_id || !data.token || !data.idempotency_key) return reply(409, "The proposal changed just now. Refresh the page and try again.");
 
   // 3. Send.
-  const result = await sendClientEmail(buildClientEmail(proposal, `${getAppUrl()}/p/${data.token}`), data.idempotency_key, await shouldFail("client_email", target));
+  const result = await sendClientEmail(buildClientEmail(proposal, `${getAppUrl()}/p/${data.token}`, proposal.sections.introduction), data.idempotency_key, await shouldFail("client_email", target));
 
   // 4. Record the answer. Saving is tried twice, because the email may already be on its way.
   const record = () => runDb<{ ok: boolean }>("recording the delivery", (db) =>
