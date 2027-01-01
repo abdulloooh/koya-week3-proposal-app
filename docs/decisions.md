@@ -129,6 +129,18 @@ Any section that still contains `[NEEDS INPUT]` is blocked too.
 | The overview has two pages, not one | It now says how to use the app and what to do when something fails. One page would need tiny text. | Slightly longer to read. |
 | Different greetings were left as they are | Claude greets some clients by first name and others by full name. Both are polite, and the salesperson can edit it. Changing the prompt this late could break something that works. | Proposals are not fully consistent. |
 
+### Left for later
+
+Good ideas that came up too late to build and test safely. The first is the most useful.
+
+| Idea | Today |
+| --- | --- |
+| Email the salesperson when a proposal is approved or rejected | They see it only in the app |
+| Save an unfinished form before Claude writes anything | The form is saved only after Claude has written the proposal |
+| Show a character counter | Text pasted over the limit is cut off without a message |
+| Upload a file of notes | Notes are pasted |
+| Correct a proposal that was already sent | A new proposal is needed |
+
 ## Test failures and fixes
 
 - **31 Dec 2026, database rules (offline test):** the first run failed at "begin send" with `approval_mismatch`, and the later sending checks failed as a result. **Root cause:** the latest approval was found by timestamp, and two decisions had the same timestamp in the test database. **Fix:** approvals and events now have a sequence number, which always gives one clear order.
