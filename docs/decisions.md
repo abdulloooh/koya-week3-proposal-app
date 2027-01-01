@@ -127,15 +127,16 @@ Any section that still contains `[NEEDS INPUT]` is blocked too.
 | The whole journey was tested again on the live site | The earlier full run came before the last fixes, so it did not prove that the current version works. | Two more fictional proposals in the list, and four more Claude calls. |
 | "Last updated" stays on the client page and PDF | Client and team can check that they are reading the same version. It is the saved time, not the time of the visit. | The client sees one detail that looks internal. |
 | The overview has two pages, not one | It now says how to use the app and what to do when something fails. One page would need tiny text. | Slightly longer to read. |
+| The salesperson is emailed the decision | A rejection could sit unnoticed until someone opened the app. Added on the last day because it runs after the decision is saved, so it cannot affect the approval itself. | The approver waits about a second longer. If the email fails, they are asked to tell the salesperson themselves. |
+| The whole app can ask Claude at most 60 times an hour | Protects the budget from a mistake or misuse. Every attempt counts, including a failed one. | Everyone shares the limit, so one busy person could use it up. A bigger team would need a limit for each person. |
 | Different greetings were left as they are | Claude greets some clients by first name and others by full name. Both are polite, and the salesperson can edit it. Changing the prompt this late could break something that works. | Proposals are not fully consistent. |
 
 ### Left for later
 
-Good ideas that came up too late to build and test safely. The first is the most useful.
+Good ideas that came up too late to build and test safely.
 
 | Idea | Today |
 | --- | --- |
-| Email the salesperson when a proposal is approved or rejected | They see it only in the app |
 | Save an unfinished form before Claude writes anything | The form is saved only after Claude has written the proposal |
 | Show a character counter | Text pasted over the limit is cut off without a message |
 | Upload a file of notes | Notes are pasted |

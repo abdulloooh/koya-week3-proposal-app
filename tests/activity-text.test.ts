@@ -7,6 +7,8 @@ test("steps read as plain words, and an attempt never reads as done", () => {
   assert.equal(stepLabel("send_start", "success"), "Sending started");
   assert.equal(stepLabel("approve", "success"), "Approved");
   assert.equal(stepLabel("approve", "blocked"), "Approve");
+  assert.equal(stepLabel("decision_alert", "success"), "Salesperson emailed");
+  assert.equal(stepLabel("decision_alert", "failure"), "Email the salesperson");
   assert.equal(stepLabel("brand_new_step", "success"), "Brand new step");
 });
 test("sections and versions are named properly, and other messages stay the same", () => {

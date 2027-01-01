@@ -86,7 +86,8 @@ export default async function ProposalPage({ params }: PageProps<"/proposals/[id
   // Shown to whoever can do something about it: the person whose step failed, or the salesperson
   // when only the alert email failed.
   const failedStep = proposal.failures.approval?.retry?.action as StatusAction | undefined;
-  const approvalFailure = (failedStep ? TRANSITIONS[failedStep]?.role : "salesperson") === user.role ? proposal.failures.approval : null;
+  // Once the client has the proposal, a missed internal email no longer matters. The log keeps it.
+  const approvalFailure = proposal.status !== "sent" && (failedStep ? TRANSITIONS[failedStep]?.role : "salesperson") === user.role ? proposal.failures.approval : null;
   const isFinal = proposal.status === "approved" || proposal.status === "sent";
   // An attempt made before the latest approval belongs to an older version, so leave it out.
   const delivery = deliveryResult.data.find((row) => row.created_at > (approvals[0]?.created_at ?? ""));

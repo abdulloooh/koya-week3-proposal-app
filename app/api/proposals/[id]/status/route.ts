@@ -6,7 +6,7 @@ import { alertFailure } from "@/lib/alerts";
 import { requireApiUser } from "@/lib/auth";
 import { findUnanswered } from "@/lib/checks";
 import { runDb } from "@/lib/db";
-import { sendApprovalAlert } from "@/lib/email";
+import { sendApprovalAlert, sendDecisionAlert } from "@/lib/email";
 import { logEvent } from "@/lib/events";
 import { loadProposal } from "@/lib/proposals";
 import { shouldFail } from "@/lib/simulate";
@@ -87,6 +87,22 @@ export async function POST(request: Request, { params }: RouteContext<"/api/prop
     } else {
       const message = "The proposal is waiting for approval, but the email to the approver failed. Tell them yourself.";
       await recordApprovalFailure(id, user.id, "approval_alert", message, alert.detail, null);
+    }
+  }
+
+  if (action === "approve" || action === "reject") {
+    // The decision is already saved, so a failed email must not undo it. It is only reported.
+    // A refused or repeated decision returned above, so it can never send an email.
+    const alert = await sendDecisionAlert(
+      { id, companyName: intake.company_name, decidedBy: user.full_name, approved: action === "approve", hasNote: input.data.note !== "" },
+      await shouldFail("decision_email", { userId: user.id, proposalId: id }),
+    );
+    if (alert.ok) {
+      await logEvent({ proposalId: id, actorId: user.id, step: "decision_alert", status: "success", message: "The salesperson was emailed the decision" });
+    } else {
+      const message = `Your decision was saved, but the email to the salesperson ${alert.unknown ? "could not be confirmed" : "failed"}. Tell them yourself.`;
+      // Naming the action makes the page show this to the approver, who can do something about it.
+      await recordApprovalFailure(id, user.id, "decision_alert", message, alert.detail, { action });
     }
   }
   return Response.json({ ok: true });

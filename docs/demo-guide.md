@@ -25,11 +25,12 @@ Only the fault is fake. Everything the app does next is real: the checks, the sa
 | Claude's reply is cut off | The answer is replaced with one marked as stopped early (`max_tokens`). Claude is not called. | The unfinished reply is refused and the old text stays. |
 | An approval step is not saved | The database save is skipped, as if the database did not answer. | The status does not change, a typed note is kept, and the error stays after a refresh. |
 | The email to the approver fails | The email service is contacted with a wrong key, so it really refuses (HTTP 401). | The proposal still waits for approval. The salesperson is told, and the Approvals count includes it. |
+| The email to the salesperson fails | The email service is contacted with a wrong key, so it really refuses (HTTP 401). | The decision is still saved. The approver is told to let the salesperson know. |
 | The PDF cannot be created | An error is raised while the PDF is made. | No email is sent, the proposal stays approved, and Retry sending works. |
 | The client email fails | The email service is contacted with a wrong key, so it really refuses (HTTP 401). | The proposal stays approved with the reason and Retry sending. A retry cannot send two emails. |
 | The activity log is down | The log save just before the email is treated as failed. | The email is not sent, because it could not be proved later. |
 
-Every one appears under **Activity → Failures**, marked "Simulated", and emails the team an alert, except a failed approver email, which is only logged. The same failure again within 10 minutes sends no second alert.
+Every one appears under **Activity → Failures**, marked "Simulated", and emails the team an alert, except a failed email to the approver or salesperson, which is shown and logged. The same failure again within 10 minutes sends no second alert.
 
 **Limits:** this tests how the app reacts, not how Claude or the email service behave in a real outage. A real production site would have the panel switched off (`ENABLE_FAILURE_SIMULATION` empty).
 

@@ -64,6 +64,23 @@ export async function sendFailureAlert(failure: { proposalId: string | null; com
   });
 }
 
+// Tells the salesperson what was decided, so an answer never waits for someone to open the app.
+export async function sendDecisionAlert(proposal: { id: string; companyName: string; decidedBy: string; approved: boolean; hasNote: boolean }, simulateFailure: boolean): Promise<EmailResult> {
+  const decision = proposal.approved ? "approved" : "rejected";
+  return sendEmail({
+    simulateFailure,
+    subject: `${proposal.approved ? "Approved" : "Rejected"}: proposal for ${proposal.companyName.replace(/\s+/g, " ")}`,
+    text: [
+      `${proposal.decidedBy} ${decision} the proposal for ${proposal.companyName}.`,
+      // The note itself stays in the app, because it may mention private details.
+      ...(proposal.hasNote ? [`${proposal.decidedBy} left you a note in the app.`] : []),
+      proposal.approved ? "It has not gone to the client yet. Open it to send it." : "Open it to read the reason, then click Revise to make changes.",
+      `${getAppUrl()}/proposals/${proposal.id}`,
+      "You will need to sign in as a salesperson.",
+    ].join("\n\n"),
+  });
+}
+
 // Tells the approver that something is waiting. Plain text, so nothing typed can act as HTML.
 export async function sendApprovalAlert(proposal: { id: string; companyName: string; submittedBy: string; hasMessage: boolean }, simulateFailure: boolean): Promise<EmailResult> {
   return sendEmail({

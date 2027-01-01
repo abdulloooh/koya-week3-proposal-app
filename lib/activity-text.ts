@@ -6,7 +6,7 @@ const STEPS: Record<string, string> = {
   generate: "Proposal drafted", supporting_material: "Call notes used", claude_call: "Claude asked",
   edit_section: "Section edited", regenerate_section: "Section rewritten", edit_client_details: "Client details edited",
   submit: "Submitted for approval", withdraw: "Withdrawn", approve: "Approved", reject: "Rejected",
-  revise: "Revision started", reopen: "Reopened", approval_alert: "Approver emailed",
+  revise: "Revision started", reopen: "Reopened", approval_alert: "Approver emailed", decision_alert: "Salesperson emailed",
   create_pdf: "PDF created", client_pdf: "Client PDF download", send_start: "Sending started", send_email: "Email sent to client",
   failure_alert: "Failure alert emailed", sign_in: "Signed in", open_new_proposal: "New proposal page",
 };
@@ -14,7 +14,7 @@ const STEPS: Record<string, string> = {
 const ATTEMPTS: Record<string, string> = {
   generate: "Draft a proposal", edit_section: "Edit a section", regenerate_section: "Rewrite a section", edit_client_details: "Edit client details",
   submit: "Submit for approval", withdraw: "Withdraw", approve: "Approve", reject: "Reject", revise: "Start a revision", reopen: "Reopen",
-  approval_alert: "Email the approver", create_pdf: "Create the PDF", send_email: "Send to client", failure_alert: "Email a failure alert",
+  approval_alert: "Email the approver", decision_alert: "Email the salesperson", create_pdf: "Create the PDF", send_email: "Send to client", failure_alert: "Email a failure alert",
 };
 
 const sentence = (step: string) => step.charAt(0).toUpperCase() + step.slice(1).replaceAll("_", " ");

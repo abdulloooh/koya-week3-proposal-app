@@ -25,6 +25,11 @@ export const SIMULATIONS = {
     cause: "We contact the email service with a wrong key, so it really refuses (HTTP 401).",
     result: "The proposal still waits for approval. The salesperson is told, and the Approvals count includes it.",
   },
+  decision_email: {
+    label: "The email to the salesperson fails", next: "approve or reject", roles: ["approver"],
+    cause: "We contact the email service with a wrong key, so it really refuses (HTTP 401).",
+    result: "Your decision is still saved. You are told to let the salesperson know yourself.",
+  },
   pdf: {
     label: "The PDF cannot be created", next: "send to client or download the PDF", roles: ["salesperson", "approver"],
     cause: "We raise an error at the moment the PDF is made.",

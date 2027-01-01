@@ -9,7 +9,7 @@ A small web app that turns discovery-call notes into a client proposal. A salesp
 1. **Form:** 11 intake fields and optional notes. Only three fields are required.
 2. **Draft:** Claude writes the six sections. Missing or conflicting details become `[NEEDS INPUT]` with a question, never a guess.
 3. **Edit:** change a section by hand, or ask Claude to rewrite only that one. Every version is kept.
-4. **Approve:** another person approves or rejects with a note. Changing an approved proposal cancels the approval.
+4. **Approve:** another person approves or rejects with a note, and the salesperson is emailed the decision. Changing an approved proposal cancels the approval.
 5. **Send:** the client gets an email with a read-only link and can download the PDF. They need no login.
 
 **Where "Koya Talent" and the standard lines come from:** not from the form or from Claude's own ideas. The company's [proposal](assets/proposal-template.md) and [email](assets/client-email-template.md) templates supply the Koya Talent name and sign-off, the line saying the price is an estimate, and the line about sending an agreement. Every proposal gets these. Everything else comes from the form, the call notes or a person's edits.
@@ -25,7 +25,7 @@ One Next.js app does everything: pages, server code, PDF and email. There are no
 | Next.js and TypeScript on Vercel | Pages and server code |
 | Supabase | Database and logins |
 | Claude Sonnet | Writing and rewriting sections |
-| Resend | Approval, client and failure emails |
+| Resend | Approval, decision, client and failure emails |
 | React PDF | The PDF |
 
 ## Roles and security
@@ -36,6 +36,18 @@ One Next.js app does everything: pages, server code, PDF and email. There are no
 - The publishable key is used only on the server to check logins. It cannot read any table.
 - Client links use a long random code. They show only approved text and stop working if the proposal is reopened.
 - Emails in this demo go only to the owner's own inbox, never to the client address.
+
+## Limits
+
+| What | Limit |
+| --- | --- |
+| Claude requests (new drafts and section rewrites) | 60 an hour for the whole app, to protect the budget. Failed attempts count |
+| Names and company | 120 to 160 characters |
+| Longer form answers | 1,000 or 4,000 characters |
+| Call notes | 20,000 characters |
+| One proposal section | 10,000 characters |
+
+The form and the server both check these, and refuse missing required answers and invalid emails or dates.
 
 ## When something fails
 
