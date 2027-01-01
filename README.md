@@ -4,6 +4,8 @@ A small web app that turns discovery-call notes into a client proposal. A salesp
 
 **Live app:** https://koya-week3-proposal-app-bay.vercel.app (login details are in the project submission, not here)
 
+**Demo video:** https://youtu.be/50udTe7JZ0E
+
 ## How it works
 
 1. **Form:** 11 intake fields and optional notes. Only three fields are required.
