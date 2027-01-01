@@ -35,6 +35,8 @@ export const newProposalSchema = z.object({
     .trim()
     .max(SUPPORTING_MATERIAL_MAX, `Supporting material must be ${SUPPORTING_MATERIAL_MAX} characters or fewer.`),
 });
+// True after the salesperson has seen the duplicate prompt and chosen to continue.
+export const allowDuplicateSchema = z.object({ allow_duplicate: z.literal(true) });
 export type NewProposal = z.infer<typeof newProposalSchema>;
 
 // Correcting the heading details uses the same rules as the form. "revision" is the version the

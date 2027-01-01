@@ -47,7 +47,9 @@ The first plan had no logins, and approvers typed their own name. That proved an
 | Log shows which sections used the notes, not the words | Useful for tracing without copying client details into the log. | The salesperson compares the exact words with the notes. |
 | Only five heading details can be edited, and only on a draft | A missing client email would otherwise make a proposal impossible to send. The other answers stay as entered, so there is always an original to compare with. | To change the scope or price, edit the section instead. |
 | Editing details raises the revision | An approval can never cover details the approver did not see. | None. |
-| Sample answers at `/proposals/new?sample=...` | Quick demos and tests without changing the form. | A small file of fictional data ships with the app. |
+| Sample answers offered on the New proposal page | Reviewers can test quickly. They are behind the login and only fill in the form. | A small file of fictional data ships with the app. |
+| A probable duplicate prompts a question before Claude is called | Testing by hand created two identical drafts. Matching the client and company catches this without cost. | Two people clicking at the same second could both get through. One client can have two projects, so it asks instead of blocking. |
+| One demo salesperson, not two | Any salesperson can work on any proposal, so a second one would show nothing new. | In a larger team, each proposal might need an owner. |
 
 ## Test failures and fixes
 
@@ -55,6 +57,8 @@ The first plan had no logins, and approvers typed their own name. That proved an
 - **1 Jan 2027, login check (production build):** the build listed the home page as static, meaning one saved copy for everyone. **Root cause:** with the login key missing at build time, the check returned before reading cookies, so Next did not know the page depends on the visitor. **Fix:** always read cookies first. The build now lists the page as dynamic.
 - **1 Jan 2027, notes treated as conflicts (real Claude run):** "needs Yoruba receipts" appeared only in the notes, and Claude flagged it as a conflict with the form. **Root cause:** the prompt said to flag disagreements but never said that extra detail is not a disagreement. **Fix:** the prompt now defines both. Extra details are used, and a real price conflict is still flagged.
 - **1 Jan 2027, duplicate warning:** a section already marked as a gap also got a "figure is missing" warning. **Fix:** the warning is skipped when a gap covers the section, so real warnings stand out.
+- **1 Jan 2027, disappearing error:** after adding the duplicate prompt, editing any answer cleared every error message. **Root cause:** one line cleared all messages instead of only the prompt. Found by the browser test. **Fix:** only the duplicate prompt clears.
+- **1 Jan 2027, a test changed real data:** tests share the live database, and an older test expected saving to fail. Once saving worked, it changed a test proposal. **Lesson:** automated tests should use a separate database, which is the first thing to improve after this demo.
 
 ## Reflection notes
 

@@ -1,6 +1,7 @@
 // app/proposals/new/intake-form.tsx — the intake form. It keeps every answer if something fails.
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
 import { FIELD_LIST, SUPPORTING_MATERIAL_MAX, type Intake, type IntakeKey } from "@/lib/fields";
@@ -20,18 +21,25 @@ export function IntakeForm({ salespersonName, startWith }: Props) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [failure, setFailure] = useState("");
   const [busy, setBusy] = useState(false);
+  const [duplicateId, setDuplicateId] = useState(""); // a similar proposal the server found
   // One ID per set of answers. Retrying unchanged answers reuses it, so a lost reply cannot create
   // a duplicate. Changing an answer clears it, because that is a different proposal.
   const proposalId = useRef<string | null>(null);
 
   function change(key: IntakeKey, value: string) {
     proposalId.current = null;
+    if (duplicateId) {
+      // The answers changed, so the earlier match may no longer apply. Other errors stay visible.
+      setDuplicateId("");
+      setFailure("");
+    }
     setIntake((current) => ({ ...current, [key]: value }));
   }
 
-  async function generate(event: FormEvent) {
-    event.preventDefault();
+  async function generate(event: FormEvent | null, allowDuplicate = false) {
+    event?.preventDefault();
     setFailure("");
+    setDuplicateId("");
     proposalId.current ??= crypto.randomUUID();
 
     // Same rules as the server, checked here first for a quick answer.
@@ -47,7 +55,7 @@ export function IntakeForm({ salespersonName, startWith }: Props) {
       const response = await fetch("/api/proposals", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(input.data),
+        body: JSON.stringify({ ...input.data, ...(allowDuplicate && { allow_duplicate: true }) }),
       });
       const result = await response.json();
       if (result.ok) {
@@ -55,6 +63,7 @@ export function IntakeForm({ salespersonName, startWith }: Props) {
         return; // stay "busy" until the new page opens
       }
       setErrors(result.fields ?? {});
+      setDuplicateId(result.duplicate_id ?? "");
       setFailure(result.message);
     } catch {
       setFailure("The connection was lost. Your answers are still here, and it is safe to try again.");
@@ -65,7 +74,7 @@ export function IntakeForm({ salespersonName, startWith }: Props) {
   const inputStyle = "mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 font-normal";
 
   return (
-    <form onSubmit={generate} noValidate className="mt-6 space-y-5 rounded-lg border border-slate-200 bg-white p-6">
+    <form onSubmit={(event) => generate(event)} noValidate className="mt-6 space-y-5 rounded-lg border border-slate-200 bg-white p-6">
       {/* Locks every input while Claude is writing, so the answers match what was sent. */}
       <fieldset disabled={busy} className="space-y-5">
         {FIELD_LIST.map((field) => {
@@ -96,11 +105,25 @@ export function IntakeForm({ salespersonName, startWith }: Props) {
         </div>
       </fieldset>
 
-      {failure && <p role="alert" className="rounded-md bg-red-50 p-3 text-sm text-red-800">{failure}</p>}
-      <button type="submit" disabled={busy}
+      {failure && !duplicateId && <p role="alert" className="rounded-md bg-red-50 p-3 text-sm text-red-800">{failure}</p>}
+      {duplicateId && (
+        <div role="alert" className="rounded-md border border-amber-300 bg-amber-50 p-4 text-sm">
+          <p className="font-medium">{failure}</p>
+          <p className="mt-1">Is this the same work? Nothing has been generated yet.</p>
+          <div className="mt-3 flex flex-wrap items-center gap-4">
+            <Link href={`/proposals/${duplicateId}`} className="rounded-md bg-slate-900 px-4 py-2 font-medium text-white">
+              Open the existing one
+            </Link>
+            <button type="button" onClick={() => generate(null, true)} className="font-medium underline">
+              Create another anyway
+            </button>
+          </div>
+        </div>
+      )}
+      {!duplicateId && <button type="submit" disabled={busy}
         className="rounded-md bg-slate-900 px-5 py-2 font-medium text-white disabled:opacity-60">
         {busy ? "Writing the proposal…" : failure ? "Try again" : "Generate proposal"}
-      </button>
+      </button>}
       {busy && <p role="status" className="text-sm text-slate-600">This can take a minute or two. Please keep this page open.</p>}
     </form>
   );

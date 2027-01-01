@@ -129,6 +129,15 @@ export function findNameWarnings(sections: Sections, intake: Intake): Warning[] 
   return warnings;
 }
 
+// Two proposals probably cover the same work if the client and company match. Capital letters and
+// extra spaces are ignored, because people type names slightly differently each time.
+export function isSameClient(
+  a: { client_name: string; company_name: string }, b: { client_name: string; company_name: string },
+): boolean {
+  const tidy = (text: string) => text.trim().replace(/\s+/g, " ").toLowerCase();
+  return tidy(a.client_name) === tidy(b.client_name) && tidy(a.company_name) === tidy(b.company_name);
+}
+
 // ---- Supporting notes: a detail only counts as "used" if the quote is really in the notes -----
 
 const flatten = (text: string) => text.toLowerCase().replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/\s+/g, " ").trim();

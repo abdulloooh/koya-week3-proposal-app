@@ -1,7 +1,15 @@
 // lib/samples.ts — ready-made fictional answers for demos and testing.
-// Open /proposals/new?sample=complete (or missing, conflict, trick) and the normal form opens
-// already filled in. Nothing is generated until someone clicks the button.
+// The links on the New proposal page, such as /proposals/new?sample=complete, open the normal form
+// already filled in. See docs/demo-guide.md. Nothing is generated until someone clicks the button.
 import type { Intake } from "./fields";
+
+// Shown on the New proposal page, in this order.
+export const SAMPLE_LINKS = [
+  { name: "complete", label: "Complete answers", shows: "a full proposal that also uses the notes" },
+  { name: "missing", label: "No price or timeline", shows: "missing details marked, not guessed" },
+  { name: "conflict", label: "Two different prices", shows: "a question instead of a silent choice" },
+  { name: "trick", label: "Trick text in the notes", shows: "hidden orders to the AI being ignored" },
+];
 
 type Sample = { intake: Omit<Intake, "salesperson_name">; notes: string };
 

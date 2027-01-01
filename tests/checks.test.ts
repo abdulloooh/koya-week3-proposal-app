@@ -1,7 +1,7 @@
 // tests/checks.test.ts — offline tests for the checks on Claude's work. Run with: npm test
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { alignGaps, findFigureWarnings, findNameWarnings, normaliseMarkers, traceSupportingDetails } from "../lib/checks.ts";
+import { alignGaps, findFigureWarnings, findNameWarnings, isSameClient, normaliseMarkers, traceSupportingDetails } from "../lib/checks.ts";
 import type { Intake } from "../lib/fields.ts";
 import type { Sections } from "../lib/types.ts";
 import { newProposalSchema } from "../lib/validation.ts";
@@ -57,6 +57,11 @@ test("names in the text are compared with the current details", () => {
   assert.deepEqual(findNameWarnings(text, intake), []);
   const renamed = { ...intake, client_name: "Halima Bello", company_name: "New Ltd", salesperson_name: "Uche" };
   assert.deepEqual(findNameWarnings(text, renamed).map((warning) => warning.section), ["introduction", "introduction", "next_steps"]);
+});
+test("the same client is recognised despite spacing and capitals, but a colleague is not", () => {
+  const saved = { client_name: "Kemi Balogun", company_name: "Harbourlight Clinics" };
+  assert.equal(isSameClient(saved, { client_name: " kemi  balogun", company_name: "HARBOURLIGHT clinics " }), true);
+  assert.equal(isSameClient(saved, { client_name: "Femi Balogun", company_name: "Harbourlight Clinics" }), false);
 });
 test("only quotes that are really in the notes count as used", () => {
   const used = [{ section: "pricing", quote: "made up" }, { section: "deliverables", quote: "Yoruba  receipts" }] as const;

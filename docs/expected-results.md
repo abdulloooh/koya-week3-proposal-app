@@ -67,7 +67,17 @@ Expected results written on 1 Jan 2027, before building or testing these.
 
 | Test case | Expected result | Actual result | Passed? | Notes or fix made |
 | --- | --- | --- | --- | --- |
-| Submitted answers visible | A salesperson and an approver can open the original form answers and notes on the proposal page. Blank answers say "Not provided". | Both roles could open the answers and notes on the proposal page. | Pass | The "Not provided" wording for blanks still needs a look on a real proposal. |
-| Edit client details | A salesperson can add a missing client email on a draft. The heading and last updated time change, the sections stay the same, and the log names the changed fields without their values. | | | |
-| Edit details refused | An approver, a stale tab, a proposal that isn't a draft, a blank client name and an invalid email are all refused, and nothing changes. | | | |
-| Name changed after writing | If a name is changed but the sections still use the old one, the page warns the salesperson to update the text. | | | |
+| Submitted answers visible | A salesperson and an approver can open the original form answers and notes on the proposal page. Blank answers say "Not provided". | Both roles could open the answers and notes. The three blanks on a real proposal each said "Not provided". | Pass |  |
+| Edit client details | A salesperson can add a missing client email on a draft. The heading and last updated time change, the sections stay the same, and the log names the changed fields without their values. | Tested by hand on drafts: the new details were saved, and the log showed "Client details changed: client email, date of call" without the values. | Pass | An older automated test also changed a test proposal once this worked. The email was restored, and both changes are in the log. |
+| Edit details refused | An approver, a stale tab, a proposal that isn't a draft, a blank client name and an invalid email are all refused, and nothing changes. | On the running app, an approver (403), a stale tab (409), a blank name (400) and an invalid email (400) were refused and the proposal stayed the same. | Partial | The "not a draft" case passes in the offline database test only, because nothing can be submitted yet. |
+| Name changed after writing | If a name is changed but the sections still use the old one, the page warns the salesperson to update the text. | Changing the salesperson name on a draft made the page warn that Next Steps was not signed by the new name. | Pass | Found useful in a hand test on a real draft. |
+
+## Additional tests: possible duplicates and sample answers
+
+Expected results written on 1 Jan 2027, before building or testing these.
+
+| Test case | Expected result | Actual result | Passed? | Notes or fix made |
+| --- | --- | --- | --- | --- |
+| Possible duplicate | If an unsent proposal already exists for the same client and company, the form says so before calling Claude. It links to the existing one and offers "Create another anyway". Capital letters and extra spaces don't hide a match. | Typing "  kemi   BALOGUN" still matched the saved draft. The prompt appeared before any Claude call, with both choices. | Pass | First version also cleared other error messages when an answer was edited. Fixed so only the duplicate prompt clears. |
+| Duplicate allowed on purpose | Choosing "Create another anyway" creates a second proposal. A different client at the same company gets no prompt. | "Create another anyway" continued to Claude, and a different client at the same company got no prompt. | Partial | Tested with an invalid API key to avoid cost, so the second proposal itself was not created in this test. |
+| Sample answers | Each sample link on the New proposal page fills the normal form, and switching samples replaces the answers. Nothing is generated until Generate is clicked. | Links filled the form, and switching samples replaced the answers. Nothing was generated until the button was clicked. | Pass |  |

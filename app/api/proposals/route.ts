@@ -1,12 +1,12 @@
 // app/api/proposals/route.ts — creates a proposal: check the form, ask Claude, check the reply, save.
 // Nothing is saved unless every step succeeds.
 import { requireApiUser } from "@/lib/auth";
-import { alignGaps, traceSupportingDetails } from "@/lib/checks";
+import { alignGaps, isSameClient, traceSupportingDetails } from "@/lib/checks";
 import { generateProposal } from "@/lib/claude";
 import { runDb } from "@/lib/db";
 import { logEvent } from "@/lib/events";
 import { SECTION_TITLES } from "@/lib/types";
-import { fieldErrors, newProposalSchema } from "@/lib/validation";
+import { allowDuplicateSchema, fieldErrors, newProposalSchema } from "@/lib/validation";
 
 // Writing a full proposal can take a minute or more, so allow longer than the default.
 export const maxDuration = 180;
@@ -15,7 +15,8 @@ export async function POST(request: Request) {
   const { user, denied } = await requireApiUser({ role: "salesperson", step: "generate" });
   if (denied) return denied;
 
-  const input = newProposalSchema.safeParse(await request.json().catch(() => null));
+  const body: unknown = await request.json().catch(() => null);
+  const input = newProposalSchema.safeParse(body);
   if (!input.success) {
     return Response.json(
       { ok: false, message: "Some answers need fixing.", fields: fieldErrors(input.error) },
@@ -24,15 +25,30 @@ export async function POST(request: Request) {
   }
   const { id, intake, supporting_material } = input.data;
 
-  // If an earlier reply was lost on the way back, the proposal exists already. Open it, and don't
-  // pay for a second one.
-  const existing = await runDb<{ id: string }[]>("checking for a saved copy", (db) =>
-    db.from("proposals").select("id").eq("id", id),
+  // Look at unsent proposals, plus this exact one if an earlier attempt already saved it.
+  type Existing = { id: string; status: string; client_name: string; company_name: string };
+  const existing = await runDb<Existing[]>("checking for a saved copy", (db) =>
+    db.from("proposals")
+      .select("id, status, client_name:intake->>client_name, company_name:intake->>company_name")
+      .or(`id.eq.${id},status.neq.sent`) // id was checked to be a plain UUID above
+      .order("updated_at", { ascending: false })
+      .returns<Existing[]>(),
   );
   if (!existing.ok) {
     return Response.json({ ok: false, message: "The database is unavailable, so nothing was generated. Please try again." }, { status: 503 });
   }
-  if (existing.data.length > 0) return Response.json({ ok: true, id });
+  // If an earlier reply was lost on the way back, open the saved proposal. Don't pay for another.
+  if (existing.data.some((proposal) => proposal.id === id)) return Response.json({ ok: true, id });
+
+  // Ask before creating a probable duplicate. It is a question, not a block, because one client can
+  // have two projects. Nothing has been sent to Claude yet, so stopping here costs nothing.
+  const twin = existing.data.find((proposal) => isSameClient(proposal, intake));
+  if (twin && !allowDuplicateSchema.safeParse(body).success) {
+    return Response.json(
+      { ok: false, duplicate_id: twin.id, message: `An unsent proposal for ${twin.client_name} at ${twin.company_name} already exists.` },
+      { status: 409 },
+    );
+  }
 
   const fail = async (status: number, message: string, detail: string, alreadyLogged = false) => {
     if (!alreadyLogged) {
