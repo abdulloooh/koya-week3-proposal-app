@@ -1,7 +1,7 @@
 // lib/validation.ts — checks data at the two places we cannot trust it: what the browser sends
 // us, and what Claude sends back.
 import { z } from "zod";
-import { FIELD_LIST, SUPPORTING_MATERIAL_MAX, type Intake, type IntakeKey } from "./fields.ts";
+import { CLIENT_DETAIL_KEYS, FIELD_LIST, SUPPORTING_MATERIAL_MAX, type Intake, type IntakeKey } from "./fields.ts";
 import { SECTION_KEYS, type Sections } from "./types.ts";
 
 // ---- From the browser ------------------------------------------------------------------------
@@ -36,6 +36,16 @@ export const newProposalSchema = z.object({
     .max(SUPPORTING_MATERIAL_MAX, `Supporting material must be ${SUPPORTING_MATERIAL_MAX} characters or fewer.`),
 });
 export type NewProposal = z.infer<typeof newProposalSchema>;
+
+// Correcting the heading details uses the same rules as the form. "revision" is the version the
+// person was looking at.
+type ClientDetails = Pick<Intake, (typeof CLIENT_DETAIL_KEYS)[number]>;
+export const clientDetailsSchema = z.object({
+  revision: z.number().int().positive(),
+  details: z.object(
+    Object.fromEntries(CLIENT_DETAIL_KEYS.map((key) => [key, intakeShape[key]])),
+  ) as unknown as z.ZodType<ClientDetails>,
+});
 
 // Turns validation problems into { field name: message } for showing beside each input.
 export function fieldErrors(error: z.ZodError): Record<string, string> {

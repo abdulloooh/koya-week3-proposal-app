@@ -43,6 +43,12 @@ export const INTAKE_FIELDS = [
 export type IntakeKey = (typeof INTAKE_FIELDS)[number]["key"];
 export type Intake = Record<IntakeKey, string>; // blank answers are saved as ""
 
+// Heading details that can be corrected on a draft. The other answers stay as first entered, so the
+// proposal can always be compared with its source.
+export const CLIENT_DETAIL_KEYS = [
+  "client_name", "client_email", "company_name", "date_of_call", "salesperson_name",
+] as const satisfies readonly IntakeKey[];
+
 export const SUPPORTING_MATERIAL_MAX = 20_000;
 
 // The same list with the optional settings visible to TypeScript, for code that loops over it.

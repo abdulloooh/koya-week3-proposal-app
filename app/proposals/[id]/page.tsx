@@ -5,16 +5,18 @@ import { z } from "zod";
 import { AppHeader } from "@/components/app-header";
 import { SectionText } from "@/components/section-text";
 import { StatusBadge } from "@/components/status-badge";
+import { SubmittedAnswers } from "@/components/submitted-answers";
 import { requirePageUser } from "@/lib/auth";
-import { findFigureWarnings } from "@/lib/checks";
+import { findFigureWarnings, findNameWarnings } from "@/lib/checks";
 import { runDb } from "@/lib/db";
 import type { Intake } from "@/lib/fields";
 import { formatDate, formatWat } from "@/lib/time";
 import { SECTION_KEYS, SECTION_TITLES, type Gap, type ProposalStatus, type Sections } from "@/lib/types";
+import { ClientDetails } from "./client-details";
 
 type ProposalRow = {
   id: string; intake: Intake; supporting_material: string; sections: Sections; gaps: Gap[];
-  status: ProposalStatus; updated_at: string;
+  status: ProposalStatus; revision: number; updated_at: string;
 };
 
 export default async function ProposalPage({ params }: PageProps<"/proposals/[id]">) {
@@ -25,7 +27,7 @@ export default async function ProposalPage({ params }: PageProps<"/proposals/[id
   // Ask for both at once, as neither depends on the other.
   const [proposalResult, notesResult] = await Promise.all([
     runDb<ProposalRow[]>("loading the proposal", (db) =>
-      db.from("proposals").select("id, intake, supporting_material, sections, gaps, status, updated_at").eq("id", id).returns<ProposalRow[]>()),
+      db.from("proposals").select("id, intake, supporting_material, sections, gaps, status, revision, updated_at").eq("id", id).returns<ProposalRow[]>()),
     runDb<{ message: string }[]>("loading the notes trace", (db) =>
       db.from("events").select("message").eq("proposal_id", id).eq("step", "supporting_material").order("seq", { ascending: false }).limit(1)),
   ]);
@@ -34,7 +36,11 @@ export default async function ProposalPage({ params }: PageProps<"/proposals/[id
   if (!proposal) notFound();
 
   const { intake, sections, gaps } = proposal;
-  const warnings = findFigureWarnings(sections, intake, proposal.supporting_material);
+  const warnings = [
+    ...findFigureWarnings(sections, intake, proposal.supporting_material),
+    ...findNameWarnings(sections, intake),
+  ];
+  const canEdit = user.role === "salesperson" && proposal.status === "draft";
 
   return (
     <>
@@ -51,6 +57,7 @@ export default async function ProposalPage({ params }: PageProps<"/proposals/[id
             <p className="mt-1 text-slate-600">Last updated {formatWat(proposal.updated_at)}</p>
           </div>
         </div>
+        {canEdit && <ClientDetails proposalId={id} revision={proposal.revision} intake={intake} />}
 
         {gaps.length > 0 && (
           <section className="mt-6 rounded-lg border border-amber-300 bg-amber-50 p-4">
@@ -96,6 +103,7 @@ export default async function ProposalPage({ params }: PageProps<"/proposals/[id
         {notesResult.ok && notesResult.data[0] && (
           <p className="mt-3 text-sm text-slate-600">{notesResult.data[0].message}</p>
         )}
+        <SubmittedAnswers intake={intake} notes={proposal.supporting_material} />
       </main>
     </>
   );

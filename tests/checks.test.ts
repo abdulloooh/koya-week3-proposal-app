@@ -1,7 +1,7 @@
 // tests/checks.test.ts — offline tests for the checks on Claude's work. Run with: npm test
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { alignGaps, findFigureWarnings, normaliseMarkers, traceSupportingDetails } from "../lib/checks.ts";
+import { alignGaps, findFigureWarnings, findNameWarnings, normaliseMarkers, traceSupportingDetails } from "../lib/checks.ts";
 import type { Intake } from "../lib/fields.ts";
 import type { Sections } from "../lib/types.ts";
 import { newProposalSchema } from "../lib/validation.ts";
@@ -51,6 +51,12 @@ test("a marker without a question gets one, and odd markers are corrected", () =
 });
 test("a complete proposal gets no gaps", () => {
   assert.deepEqual(alignGaps(sections, [], intake, "").gaps, []);
+});
+test("names in the text are compared with the current details", () => {
+  const text = { ...sections, introduction: "Dear Zainab, thank you for telling us about Test Ltd." };
+  assert.deepEqual(findNameWarnings(text, intake), []);
+  const renamed = { ...intake, client_name: "Halima Bello", company_name: "New Ltd", salesperson_name: "Uche" };
+  assert.deepEqual(findNameWarnings(text, renamed).map((warning) => warning.section), ["introduction", "introduction", "next_steps"]);
 });
 test("only quotes that are really in the notes count as used", () => {
   const used = [{ section: "pricing", quote: "made up" }, { section: "deliverables", quote: "Yoruba  receipts" }] as const;

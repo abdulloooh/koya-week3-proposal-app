@@ -8,10 +8,15 @@ import { fieldErrors, newProposalSchema } from "@/lib/validation";
 
 const EMPTY = Object.fromEntries(FIELD_LIST.map((field) => [field.key, ""])) as Intake;
 
-export function IntakeForm({ salespersonName }: { salespersonName: string }) {
+type Props = {
+  salespersonName: string;
+  startWith: { intake: Partial<Intake>; notes: string } | null; // sample answers, if requested
+};
+
+export function IntakeForm({ salespersonName, startWith }: Props) {
   const router = useRouter();
-  const [intake, setIntake] = useState<Intake>({ ...EMPTY, salesperson_name: salespersonName });
-  const [notes, setNotes] = useState("");
+  const [intake, setIntake] = useState<Intake>({ ...EMPTY, ...startWith?.intake, salesperson_name: salespersonName });
+  const [notes, setNotes] = useState(startWith?.notes ?? "");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [failure, setFailure] = useState("");
   const [busy, setBusy] = useState(false);

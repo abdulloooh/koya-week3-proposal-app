@@ -110,6 +110,25 @@ export function findFigureWarnings(sections: Sections, intake: Intake, supportin
   return warnings;
 }
 
+// Names live in the heading and inside the text. If a detail is corrected later, the text may still
+// use the old name, so point out any current name that no longer appears where it should.
+export function findNameWarnings(sections: Sections, intake: Intake): Warning[] {
+  const has = (text: string, name: string) => text.toLowerCase().includes(name.toLowerCase());
+  const everything = Object.values(sections).join("\n");
+  const warnings: Warning[] = [];
+  // Letters often use only a first name or surname, so any part of the client's name counts.
+  if (!intake.client_name.split(/\s+/).some((part) => part.length > 1 && has(everything, part))) {
+    warnings.push({ section: "introduction", message: `The text does not mention ${intake.client_name}. Check the client's name.` });
+  }
+  if (!has(everything, intake.company_name)) {
+    warnings.push({ section: "introduction", message: `The text does not mention ${intake.company_name}. Check the company name.` });
+  }
+  if (intake.salesperson_name && !has(sections.next_steps, intake.salesperson_name)) {
+    warnings.push({ section: "next_steps", message: `This is not signed by ${intake.salesperson_name}. Check the salesperson's name.` });
+  }
+  return warnings;
+}
+
 // ---- Supporting notes: a detail only counts as "used" if the quote is really in the notes -----
 
 const flatten = (text: string) => text.toLowerCase().replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/\s+/g, " ").trim();

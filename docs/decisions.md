@@ -45,6 +45,9 @@ The first plan had no logins, and approvers typed their own name. That proved an
 | The form creates the proposal's ID | A retry after a lost reply opens the saved proposal instead of paying for a second one. | None worth noting. |
 | The client's email is not sent to Claude | It is not needed to write the proposal. | None. |
 | Log shows which sections used the notes, not the words | Useful for tracing without copying client details into the log. | The salesperson compares the exact words with the notes. |
+| Only five heading details can be edited, and only on a draft | A missing client email would otherwise make a proposal impossible to send. The other answers stay as entered, so there is always an original to compare with. | To change the scope or price, edit the section instead. |
+| Editing details raises the revision | An approval can never cover details the approver did not see. | None. |
+| Sample answers at `/proposals/new?sample=...` | Quick demos and tests without changing the form. | A small file of fictional data ships with the app. |
 
 ## Test failures and fixes
 
