@@ -1,0 +1,73 @@
+# Koya Talent Proposal App
+
+A small web app that turns discovery-call notes into a client proposal. A salesperson fills in a form, Claude drafts six sections, the salesperson edits them, an approver approves, and only then is the proposal emailed to the client as a private link and PDF. Every step is logged.
+
+**Live app:** https://koya-week3-proposal-app-bay.vercel.app (login details are in the project submission, not here)
+
+## How it works
+
+1. **Form:** 11 intake fields and optional notes. Only three fields are required.
+2. **Draft:** Claude writes the six sections. Missing or conflicting details become `[NEEDS INPUT]` with a question, never a guess.
+3. **Edit:** change a section by hand, or ask Claude to rewrite only that one. Every version is kept.
+4. **Approve:** another person approves or rejects with a note. Changing an approved proposal cancels the approval.
+5. **Send:** the client gets an email with a read-only link and can download the PDF. They need no login.
+
+## Why it is simple
+
+One Next.js app does everything: pages, server code, PDF and email. There are no extra services to run, and the approval rules live in one place, the database. See [docs/decisions.md](docs/decisions.md) for each choice and its trade-off.
+
+| Part | Used for |
+| --- | --- |
+| Next.js and TypeScript on Vercel | Pages and server code |
+| Supabase | Database and logins |
+| Claude Sonnet | Writing and rewriting sections |
+| Resend | Approval, client and failure emails |
+| React PDF | The PDF |
+
+## Roles and security
+
+- **Salesperson:** create, edit, submit and send. **Approver:** approve or reject. Nobody can approve their own writing.
+- The server checks the role on every request, and the database checks it again.
+- Row Level Security is on for every table with no public rules, so browsers cannot read the database at all. Only our server can, with the secret key.
+- The publishable key is used only on the server to check logins. It cannot read any table.
+- Client links use a long random code. They show only approved text and stop working if the proposal is reopened.
+- Emails in this demo go only to the owner's own inbox, never to the client address.
+
+## When something fails
+
+- A failed or cut-off Claude reply is never saved. The last good text stays, with an error and Retry.
+- A failed PDF, email or log save leaves the proposal approved, and a retry cannot send two emails.
+- Failures show on the proposal and on the Activity page, and email an alert.
+- Reviewers can trigger failures safely. See [docs/demo-guide.md](docs/demo-guide.md).
+
+## Set it up yourself
+
+You need Node.js 22, and accounts with Supabase, Anthropic and Resend.
+
+1. Run `npm install`.
+2. In the Supabase **SQL Editor**, run these files once each, in order: `supabase-setup.sql`, `supabase-migration-002-logins.sql`, `supabase-migration-003-client-details.sql`, `supabase-migration-004-submit-message.sql`. They create the tables, turn on Row Level Security, and give access only to the server. Each explains itself in comments.
+3. Copy `.env.example` to `.env.local` and fill it in:
+
+   | Name | What it is |
+   | --- | --- |
+   | `SUPABASE_URL` | Your project's address |
+   | `SUPABASE_SERVICE_ROLE_KEY` | The secret key. Server only |
+   | `SUPABASE_PUBLISHABLE_KEY` | Used on the server to check logins |
+   | `ANTHROPIC_API_KEY` | Claude key |
+   | `RESEND_API_KEY` | Email key |
+   | `EMAIL_FROM` | Sender, such as `Koya Talent <onboarding@resend.dev>` |
+   | `DEMO_RECIPIENT_EMAIL` | The inbox that receives every email in this demo |
+   | `APP_BASE_URL` | Optional. The address used in client links |
+   | `ENABLE_FAILURE_SIMULATION` | `true` shows the failure testing panel. Leave empty in real production |
+
+4. Create the two logins with `npm run seed:users`. The comments in `scripts/seed-users.ts` say what it needs.
+5. Run `npm run dev` and open http://localhost:3000.
+6. To deploy, import the repo into Vercel, add the same settings for Production, and deploy.
+
+Checks: `npm test`, `npm run typecheck`, `npm run lint` and `npm run build`.
+
+## Documents
+
+- [docs/expected-results.md](docs/expected-results.md): expected results, written before testing, and what happened
+- [docs/decisions.md](docs/decisions.md): choices, trade-offs, failures and fixes
+- [docs/demo-guide.md](docs/demo-guide.md): sample answers and how to test failures

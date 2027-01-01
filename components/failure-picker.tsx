@@ -11,6 +11,8 @@ export function FailurePicker({ role, proposalId, chosen }: { role: Role; propos
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
+  const choices = (Object.keys(SIMULATIONS) as Simulation[]).filter((kind) => canSimulate(kind, role));
+
   async function choose(kind: Simulation | null) {
     setError("");
     setBusy(true);
@@ -38,7 +40,7 @@ export function FailurePicker({ role, proposalId, chosen }: { role: Role; propos
           &quot;Simulated&quot; in the activity log. A real production site would have this switched off.
         </p>
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
-          {(Object.keys(SIMULATIONS) as Simulation[]).filter((kind) => canSimulate(kind, role)).map((kind) => (
+          {choices.map((kind) => (
             <button key={kind} type="button" disabled={busy} aria-pressed={chosen === kind} onClick={() => choose(chosen === kind ? null : kind)}
               className={`rounded-md border px-3 py-2 text-left disabled:opacity-60 ${chosen === kind ? "border-amber-500 bg-amber-50" : "border-slate-300 hover:border-slate-500"}`}>
               <span className="font-medium">{SIMULATIONS[kind].label}</span>
@@ -46,6 +48,19 @@ export function FailurePicker({ role, proposalId, chosen }: { role: Role; propos
             </button>
           ))}
         </div>
+        <details className="mt-4">
+          <summary className="cursor-pointer font-medium underline">How each failure is made, and what should happen</summary>
+          <p className="mt-2 text-slate-600">Only the fault itself is fake. Everything the app does next is real: the checks, the saved error, the log, the alert email and the retry.</p>
+          <dl className="mt-2 divide-y divide-slate-100">
+            {choices.map((kind) => (
+              <div key={kind} className="py-2">
+                <dt className="font-medium">{SIMULATIONS[kind].label}</dt>
+                <dd><span className="text-slate-600">How:</span> {SIMULATIONS[kind].cause}</dd>
+                <dd><span className="text-slate-600">Expect:</span> {SIMULATIONS[kind].result}</dd>
+              </div>
+            ))}
+          </dl>
+        </details>
         {error && <p role="alert" className="mt-3 text-red-700">{error}</p>}
       </div>
     </details>

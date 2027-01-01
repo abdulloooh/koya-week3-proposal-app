@@ -13,7 +13,27 @@ On the **New proposal** page, open **Try it with sample answers** and choose one
 
 The form opens filled in, and nothing is sent to Claude until you click **Generate proposal**. All samples use the same client, so after the first one the app asks whether you meant to create another.
 
-## Seeing an error safely
+## Testing failures
+
+Open a proposal, or **New proposal**, and expand **Test a failure (for reviewers)** at the bottom. Pick one, then do the step it names on the same proposal. It fails once, switches itself off, and a retry works.
+
+Only the fault is fake. Everything the app does next is real: the checks, the saved error, the log, the alert email and the retry.
+
+| Failure | How it is made | What should happen |
+| --- | --- | --- |
+| Claude is unavailable | Claude's answer is replaced with its "overloaded" error (HTTP 529). Claude is not called. | Nothing is saved. The form keeps the answers, or the section keeps its old text, with an error and Retry. |
+| Claude's reply is cut off | The answer is replaced with one marked as stopped early (`max_tokens`). Claude is not called. | The unfinished reply is refused and the old text stays. |
+| An approval step is not saved | The database save is skipped, as if the database did not answer. | The status does not change, a typed note is kept, and the error stays after a refresh. |
+| The email to the approver fails | The email service is contacted with a wrong key, so it really refuses (HTTP 401). | The proposal still waits for approval. The salesperson is told, and the Approvals count includes it. |
+| The PDF cannot be created | An error is raised while the PDF is made. | No email is sent, the proposal stays approved, and Retry sending works. |
+| The client email fails | The email service is contacted with a wrong key, so it really refuses (HTTP 401). | The proposal stays approved with the reason and Retry sending. A retry cannot send two emails. |
+| The activity log is down | The log save just before the email is treated as failed. | The email is not sent, because it could not be proved later. |
+
+Every one appears under **Activity → Failures**, marked "Simulated", and emails the team an alert, except a failed approver email, which is only logged. The same failure again within 10 minutes sends no second alert.
+
+**Limits:** this tests how the app reacts, not how Claude or the email service behave in a real outage. A real production site would have the panel switched off (`ENABLE_FAILURE_SIMULATION` empty).
+
+## Seeing a lost connection
 
 1. Open a sample in Chrome and press Cmd+Option+I (Mac) or F12 (Windows).
 2. In the **Network** tab, change **No throttling** to **Offline**, then click **Generate proposal**.
