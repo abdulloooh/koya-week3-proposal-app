@@ -160,9 +160,3 @@ Good ideas that came up too late to build and test safely.
 - **1 Jan 2027, blank page during a login outage:** with the login service unavailable, pages hung instead of explaining. **Root cause:** the library retries for about 30 seconds on its own. **Fix:** the check stops after 8 seconds and says that sign-in is unavailable. An outage is no longer treated as being signed out.
 - **1 Jan 2027, old text after saving (found in live testing):** a saved edit closed the editor and showed the old text for a moment, as if it had failed. Submitting in that moment was refused as out of date. **Root cause:** the page closed the editor when the server replied, before the new text had loaded. **Fix:** closing the editor and showing the new text now happen together, and the button says "Saving…" until then.
 - **1 Jan 2027, hesitant and repeated wording (found in live testing):** the Introduction gave the same fact twice, and deliverables sounded unsure ("you would receive"). **Root cause:** the rule to avoid promises was meant for benefits and approaches, but nothing said that agreed deliverables are different. **Fix:** the prompt asks for each fact once and firm deliverables, only for things that were supplied. Aims are still worded as aims.
-
-## Reflection notes
-
-- **Business questions to ask:** Who may approve, can they approve their own work, and does it depend on price? How long should client data be kept? Should a client be able to accept a proposal online?
-- **Model choice:** see the Claude Sonnet row above.
-- **Edge cases so far:** double clicks, stale tabs, retried requests, a lost reply from the email provider, and reopening a proposal while an email may be on its way.

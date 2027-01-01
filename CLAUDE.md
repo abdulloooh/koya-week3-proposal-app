@@ -2,7 +2,6 @@
 
 ## Goal
 A small web app for Koya Talent's sales team. After a discovery call, a salesperson enters client details, Claude drafts a proposal, the salesperson revises it, an internal approver approves it, and only then is it delivered to the client. Every step is logged.
-Deadline: Fri 1 Jan 2027, 23:59 WAT. Target: core flow deployed on Thu 31 Dec; polish, tests and docs on Fri 1 Jan.
 
 Read `PRD.md`, `assets/intake-form-fields.md`, `assets/proposal-template.md`, `assets/client-email-template.md` and `docs/expected-results.md`. Build only what the current prompt asks for. Keep the design simple: one Next.js app is enough. No n8n, no extra services.
 
@@ -127,49 +126,29 @@ All are server-side. Do not use any `NEXT_PUBLIC_` secret.
 - Check Claude's wording against the source input, not just whether JSON was saved. Trace one generated detail back to the intake or supporting material.
 - Prefer type checks and offline checks; use as few Claude calls as possible.
 
-## Submission requirements
-Live app link; generated sample proposal; completed 7-row testing table; Loom focused on the salesperson using the app; five reflection answers; **one-page PDF** documentation. Every submitted link must be public.
-
 ## Working principles
 - **Alert a human:** when something fails or needs review, notify a person and show it in the app. Never fail silently.
 - **Share the minimum:** send outside services only the data they need.
-- **Honest testing:** write expected results first, record real failures and fixes, and mark partial passes. Every linked artifact must open for reviewers; the Loom goes in before the deadline.
+- **Honest testing:** write expected results first, record real failures and fixes, and mark partial passes.
 - **Verify against the source:** checking that output exists is not enough; check that Claude's statements are true to the input. Tell Claude exactly what each input field means.
 - **Mark gaps, don't assume:** flag missing information, and present unproven causes as things to check.
 - **Relevant warnings only:** show warnings only when they affect the current item, so real warnings aren't ignored.
 - **Keep the last good version:** never overwrite good output with a failed or cut-off Claude reply; keep the old version and say the new one failed. Show real "last updated" times on every view.
-- **Demo real use:** show how the salesperson and approver use the app day to day, and trace one generated detail back to its input. Keep the documentation to a one-page PDF.
 - **Simple UI:** scannable, with key information visible on load and extras collapsible.
 
-## Program rules
+## Project rules
 
 ### Security
-- No key or secret anywhere it can leak: not in the repo or Git history, screenshots, the demo video, front-end code or logs. Keys live only in `.env.local` and in Vercel environment variables. If a key is ever committed, stop and tell me right away.
+- No key or secret anywhere it can leak: not in the repo or Git history, screenshots, front-end code or logs. Keys live only in `.env.local` and in Vercel environment variables. If a key is ever committed, stop and tell me right away.
 - In any shared workspace, prefix everything created with the owner's name and never touch anyone else's work. Personal accounts need no prefix.
-
-### Quality bar
-- Handle real edge cases and failures clearly, not just the happy path.
-- The live link must open in a private window and stay up through grading. Don't break production after submission.
-- The app, video and docs are all finished before the deadline above. There is no late allowance.
 
 ### Testing and docs
 - Write expected results before testing. Record real failures and the fix for each. Mark partial passes honestly.
-- Weigh design choices and trade-offs in the reflections themselves. Keep the one-pager short and make every linked item open to reviewers.
 
 ### Code and explanations
 - Every file starts with a short summary and has clear inline comments, so it can be explained in a presentation.
 - Any SQL or setup that adds or changes things gets a plain explainer for each change, including how access rules like RLS work.
 - Log design decisions, trade-offs and debugging lessons in `docs/decisions.md` as you go, without being asked.
 
-### Demo (5-7 minutes)
-- Show the problem, a high-level view of the system, the happy path as a salesperson and approver would use it, at least one failure or edge case, and what to improve next. Don't walk through the code line by line.
-
 ### Final actions
 - Never submit or send anything final without explicit OK. Give all times in WAT.
-
-## Reflection questions (keep notes in docs/decisions.md as you build so these are easy to answer)
-1. Clarifying questions I'd ask in a business setting.
-2. Most significant challenge and its root cause.
-3. One thing I'd do differently to make it more robust or efficient.
-4. Edge cases accounted for, and how.
-5. Which Claude model and why; the alternative considered; quality vs cost vs latency vs task complexity.
