@@ -7,10 +7,12 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "typecheck": "next typegen && tsc --noEmit"
+    "typecheck": "next typegen && tsc --noEmit",
+    "seed:users": "node --env-file=.env.local --experimental-strip-types scripts/seed-users.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",
+    "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.121.0",
     "next": "16.5.3",
     "react": "19.3.1",

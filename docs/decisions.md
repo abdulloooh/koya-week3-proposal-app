@@ -18,14 +18,29 @@ Notes on why the app is built this way, and what was given up. Real test failure
 | `failures` column on proposals | Error banners survive a refresh and Retry can reuse the earlier instruction. | One extra column to clear when an action succeeds. |
 | `unknown` delivery status | If contact with the email provider is lost, we must not claim that the email failed or succeeded. A retry uses the same key, so it cannot send twice within 24 hours. | After 23 hours a person must check the Resend dashboard. |
 | Next.js cache mode off | Every page shows current database content. | Pages are not pre-built, so they load slightly slower. |
-| Internal pages have no login | Reviewers can test the full flow in a private window. Only fictional data is used. | Anyone with the link can use the demo. A real version needs sign-in and separate salesperson and approver roles. |
+
+## Logins and roles (1 Jan 2027)
+
+The first plan had no logins, and approvers typed their own name. That proved an approval happened, but not who gave it, so a salesperson could approve their own work. Logins were added before the proposal features because "who did this" affects every page, action and log entry.
+
+| Decision | Why | Trade-off |
+| --- | --- | --- |
+| Supabase Auth with email and password | Already part of our stack. It handles password hashing and sessions, which are risky to build by hand. | One more environment variable and setup step. |
+| Role checked in the API and again in the database | One forgotten check in the app cannot allow a fake approval. | The rule exists in two places. |
+| Role read from `profiles` on every request | Access can be removed immediately. People cannot edit their own role. | One extra small database read per page. |
+| One salesperson and one approver in the demo | Enough to show separate duties. | Any salesperson can work on any proposal; there are no private owners. |
+| Nobody approves a proposal they wrote part of | Covers someone whose role changes later. | A very small team might need a second approver. |
+| Demo logins are kept out of the repo and the site | A working login can spend the Claude budget, so only reviewers get the details, in the submission. An earlier draft listed them on the login page. | Reviewers need one extra step. Shared accounts prove which account acted, not which human. In production, use company single sign-on (SSO) and invite-only accounts. |
+| Login cookie is httpOnly | Page scripts cannot read it. | We cannot use Supabase's browser client, which we do not need. |
+| Client links work without login | Clients should not need an account. | The link itself is the secret, so it is long, random and cancelled if a proposal is reopened. |
 
 ## Test failures and fixes
 
 - **31 Dec 2026, database rules (offline test):** the first run failed at "begin send" with `approval_mismatch`, and the later sending checks failed as a result. **Root cause:** the latest approval was found by timestamp, and two decisions had the same timestamp in the test database. **Fix:** approvals and events now have a sequence number, which always gives one clear order.
+- **1 Jan 2027, login check (production build):** the build listed the home page as static, meaning one saved copy for everyone. **Root cause:** with the login key missing at build time, the check returned before reading cookies, so Next did not know the page depends on the visitor. **Fix:** always read cookies first. The build now lists the page as dynamic.
 
 ## Reflection notes
 
-- **Business questions to ask:** Who may approve, and does it depend on price? How long should client data be kept? Should a client be able to accept a proposal online?
+- **Business questions to ask:** Who may approve, can they approve their own work, and does it depend on price? How long should client data be kept? Should a client be able to accept a proposal online?
 - **Model choice:** see the Claude Sonnet row above.
 - **Edge cases so far:** double clicks, stale tabs, retried requests, a lost reply from the email provider, and reopening a proposal while an email may be on its way.

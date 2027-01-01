@@ -31,7 +31,9 @@ app/
   p/[token]/page.tsx               # public read-only client page
   api/.../route.ts                 # server actions/endpoints for every mutation
 components/                        # shared UI only
+proxy.ts                           # login check before every internal page and API call
 lib/
+  auth.ts                          # who is signed in and their role
   db.ts                            # server-only Supabase client
   fields.ts                        # intake field definitions and meanings
   validation.ts                    # zod schemas
@@ -40,7 +42,9 @@ lib/
   events.ts                        # event logging
   email.ts                         # Resend email from template
   proposal-pdf.tsx                 # PDF layout
-supabase-setup.sql                 # complete database setup
+supabase-setup.sql                 # first database setup
+supabase-migration-002-logins.sql  # adds logins, roles and who did what; run second
+scripts/seed-users.ts              # creates the demo logins
 scripts/seed-demo.ts               # creates the demo proposal
 docs/expected-results.md           # test plan written before testing
 docs/decisions.md                  # design decisions, trade-offs, real test failures and fixes
@@ -52,11 +56,12 @@ Use UUID primary keys and `timestamptz` timestamps. Display times in Africa/Lago
 
 | Table | Purpose and main columns |
 | --- | --- |
-| `proposals` | One row per proposal: `id`, `intake` (JSON of all intake fields), `supporting_material`, `sections` (JSON keyed by the six section keys), `gaps` (JSON list), `status`, `revision` (increments on every content change), `public_token` (random, unique, nullable), `sent_at`, sending-lock fields, `created_at`, `updated_at` |
+| `profiles` | People allowed into the app: `id` (same as their Supabase login), `full_name`, `role` (salesperson/approver), `created_at`. No row means no access |
+| `proposals` | One row per proposal: `id`, `created_by`, `intake` (JSON of all intake fields), `supporting_material`, `sections` (JSON keyed by the six section keys), `gaps` (JSON list), `status`, `revision` (increments on every content change), `public_token` (random, unique, nullable), `sent_at`, sending-lock fields, `created_at`, `updated_at` |
 | `section_versions` | `id`, `proposal_id`, `section_key`, `version`, `content`, `change_type` (generated/edited/regenerated), `instruction`, `created_at`. Append-only history of successful changes |
 | `approvals` | `id`, `proposal_id`, `revision`, `decision` (submitted/approved/rejected/reopened), `reviewer_name`, `note`, `created_at` |
 | `deliveries` | `id`, `proposal_id`, `revision`, `intended_recipient`, `actual_recipient`, `status`, `provider_message_id`, `error_message`, `created_at` |
-| `events` | `id`, `proposal_id` (nullable if creation failed), `step`, `status` (success/failure/blocked), `message`, `error_message`, `created_at`. All activity, delivery events and errors |
+| `events` | `id`, `proposal_id` (nullable if creation failed), `step`, `status` (success/failure/blocked), `message`, `error_message`, `created_at`. Also `actor_id`, `actor_name`, `actor_role`. All activity, delivery events and errors |
 
 Sections, in order: `introduction`, `proposed_solution` (Project Scope + Recommended Approach), `deliverables`, `timeline`, `pricing`, `next_steps`.
 
@@ -67,7 +72,7 @@ Access: enable RLS on every table. Revoke all table and function access from `an
 ## Status machine
 - New proposal: `draft`.
 - `draft` → `pending_approval`: salesperson submits for approval.
-- `pending_approval` → `approved` or `rejected`: approver enters their name and a note. A note is required for rejection.
+- `pending_approval` → `approved` or `rejected`: a signed-in approver adds a note. Their name comes from their account, never typed in. A note is required for rejection.
 - `pending_approval` → `draft`: salesperson withdraws to make changes.
 - `rejected` → `draft`: salesperson clicks **Revise**; the rejection note stays visible in history.
 - `approved` → `draft`: salesperson clicks **Reopen for editing**; this invalidates the previous approval.
@@ -75,10 +80,17 @@ Access: enable RLS on every table. Revoke all table and function access from `an
 - Edit and regenerate only in `draft`. `sent` is locked so the client keeps seeing exactly what was approved.
 - Reject every other transition on the server with a clear error and a `blocked` event. Use conditional updates or row locks so double clicks and stale tabs cannot skip a step.
 
+## Logins and roles
+- Supabase Auth with email and password, handled on the server with httpOnly cookies. Public sign-ups stay off.
+- **Salesperson:** create, edit, regenerate, submit, withdraw, revise, reopen and send. **Approver:** approve or reject. Both can read every proposal.
+- Nobody can approve a proposal they wrote any part of.
+- Check the role in the API route and again inside the database function. Hiding a button is not enough. Log refused attempts with the person's name.
+
 ## Environment variables
 All are server-side. Do not use any `NEXT_PUBLIC_` secret.
 - `SUPABASE_URL`: Supabase project URL.
 - `SUPABASE_SERVICE_ROLE_KEY`: legacy service_role key or a new Supabase secret key (`sb_secret_...`).
+- `SUPABASE_PUBLISHABLE_KEY`: used only on the server to check logins. It has no table access.
 - `ANTHROPIC_API_KEY`: Claude API key with a limited budget, so keep calls to a minimum.
 - `RESEND_API_KEY`: Resend key.
 - `EMAIL_FROM`: `Koya Talent <onboarding@resend.dev>` for sandbox.
@@ -96,7 +108,7 @@ All are server-side. Do not use any `NEXT_PUBLIC_` secret.
 7. **Visible activity:** every generation, edit, regeneration, transition, delivery, failure and retry writes to `events`. Show failures in the app, not only in the console.
 8. **Readable code:** every code and SQL file starts with a short comment summarizing what it does. Add clear inline comments explaining how and why the important parts work, so I can explain them in my presentation.
 9. **UI:** simple, clean and scannable. Client, status and main action are visible immediately. Put version history, original input and activity in collapsible sections. Show the actual saved `updated_at` from the database on every view, never the time the browser opened the page.
-10. **Access for reviewers:** the deployed app and client links must open in a private browser window without Vercel login. Keep the internal demo flow open so reviewers can test it; use fictional data only. Add a simple server-side limit on Claude calls to protect the API budget, and record this access trade-off in `docs/decisions.md`.
+10. **Access for reviewers:** the deployed app and client links must open in a private browser window without Vercel login. Internal pages need an app login. Demo logins are shared privately with reviewers in the submission; never put them in the repo or on the site, because each login can spend the Claude budget. Client links need no login. Use fictional data only. Add a simple server-side limit on Claude calls to protect the API budget, and record this access trade-off in `docs/decisions.md`.
 11. **Commits and database changes:** after each step, run type checking and make one small commit with a clear message. Do not push unless I ask. Write the complete schema in Prompt 1. If a later change needs database updates, create a separate incremental SQL file and tell me to run it; never drop or reset existing data.
 
 ## Testing rules

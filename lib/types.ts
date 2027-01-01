@@ -18,6 +18,10 @@ export type ProposalStatus =
   | "rejected"
   | "sent";
 
+// Each person has exactly one role, so writing and approving stay separate.
+export type Role = "salesperson" | "approver";
+export type CurrentUser = { id: string; full_name: string; role: Role };
+
 export type EventStatus = "success" | "failure" | "blocked";
 
 // The few columns the home page needs. Notes and section text are not loaded there.

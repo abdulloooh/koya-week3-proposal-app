@@ -35,3 +35,15 @@ Run tests 1–4 locally as you build. Run the final pass after Prompt 6. Use sep
 
 ## Writing up
 Record the actual wording or behavior you observed in your own words. If a test failed at first and passed after a fix, write **Pass** only if the final test fully passed, and explain the original failure and fix in **Notes or fix made**. Include a note if you traced an AI statement back to its source.
+
+## Additional tests: logins and roles
+
+Expected results written on 1 Jan 2027, before building or testing logins. The seven original tests above are unchanged. Because every internal page now needs a login, run them while signed in as the right person.
+
+| Test case | Expected result | Actual result | Passed? | Notes or fix made |
+| --- | --- | --- | --- | --- |
+| Logged out | Every internal page sends a visitor to the login page, and internal API calls return 401. The client's proposal link still opens without a login. | | | |
+| Salesperson can't approve | A salesperson sees no Approve button. Calling the approval API directly is refused with "You don't have permission", the proposal stays pending, and the attempt is logged with their name. | | | |
+| Approver permission | An approver can approve or reject a proposal someone else wrote. The history shows the approver's real name from their account, not a typed name. An approver can't create, edit or send a proposal. | | | |
+| No approving your own work | If someone who wrote any part of a proposal later becomes an approver, the database refuses their decision on that proposal. | | | |
+| Account without a role | Someone who can sign in but has no role gets no access and sees a clear message. | | | |
