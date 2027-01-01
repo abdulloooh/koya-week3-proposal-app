@@ -7,11 +7,15 @@ import { getAppUrl } from "./app-url";
 const TIMEOUT_MS = 10_000;
 
 // "detail" goes in the activity log. It never contains a key or an email address.
-export type EmailResult = { ok: true; messageId: string } | { ok: false; detail: string };
+// "unknown" means Resend may have accepted the email although we never got a clear answer.
+export type EmailResult = { ok: true; messageId: string } | { ok: false; unknown: boolean; detail: string };
 
-async function sendEmail(message: { subject: string; text: string }): Promise<EmailResult> {
+// Resend remembers this key for 24 hours and ignores a repeat, so a retry cannot send twice.
+type Message = { subject: string; text: string; idempotencyKey?: string };
+
+async function sendEmail({ idempotencyKey, ...message }: Message): Promise<EmailResult> {
   const { RESEND_API_KEY: key, EMAIL_FROM: from, DEMO_RECIPIENT_EMAIL: to } = process.env;
-  if (!key || !from || !to) return { ok: false, detail: "Email settings are missing on the server" };
+  if (!key || !from || !to) return { ok: false, unknown: false, detail: "Email settings are missing on the server" };
   try {
     const response = await fetch("https://api.resend.com/emails", {
       method: "POST",
@@ -19,17 +23,30 @@ async function sendEmail(message: { subject: string; text: string }): Promise<Em
         Authorization: `Bearer ${key}`,
         "Content-Type": "application/json",
         "User-Agent": "proposal-app/1.0", // Resend refuses requests without one
+        ...(idempotencyKey && { "Idempotency-Key": idempotencyKey }),
       },
       body: JSON.stringify({ from, to, ...message }),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-    if (!response.ok) return { ok: false, detail: `Resend refused the email (HTTP ${response.status})` };
+    if (response.status === 409) {
+      // This key was used before, for example by a retry from localhost with a different link.
+      return { ok: false, unknown: true, detail: "Resend already has an email for this approval (HTTP 409). Check the Resend dashboard" };
+    }
+    if (!response.ok) {
+      // A 4xx is a clear no. A 5xx is a fault at their end, so the email might still have gone.
+      return { ok: false, unknown: response.status >= 500, detail: `Resend refused the email (HTTP ${response.status})` };
+    }
     const reply = z.object({ id: z.string() }).safeParse(await response.json());
-    return reply.success ? { ok: true, messageId: reply.data.id } : { ok: false, detail: "Resend sent an unexpected reply" };
+    return reply.success ? { ok: true, messageId: reply.data.id } : { ok: false, unknown: true, detail: "Resend sent an unexpected reply" };
   } catch (error) {
     const timedOut = error instanceof Error && error.name === "TimeoutError";
-    return { ok: false, detail: timedOut ? "Resend did not answer in time" : "Resend could not be reached" };
+    return { ok: false, unknown: true, detail: timedOut ? "Resend did not answer in time" : "Resend could not be reached" };
   }
+}
+
+// Sends the proposal email. In this demo it also goes to DEMO_RECIPIENT_EMAIL, not to the client.
+export async function sendClientEmail(email: { subject: string; text: string }, idempotencyKey: string): Promise<EmailResult> {
+  return sendEmail({ ...email, idempotencyKey });
 }
 
 // Tells the approver that something is waiting. Plain text, so nothing typed can act as HTML.

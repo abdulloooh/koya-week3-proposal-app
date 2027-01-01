@@ -1,6 +1,7 @@
 // components/section-text.tsx — shows section text: paragraphs, "- " bullets and "### " headings.
 // It builds normal React elements, so any HTML inside the text is shown as text and never run.
 import type { ReactNode } from "react";
+import { parseBlocks } from "@/lib/section-blocks";
 import { GAP_MARKER } from "@/lib/types";
 
 // Highlights the missing-information marker so it is impossible to overlook.
@@ -11,38 +12,16 @@ function withMarkers(text: string): ReactNode[] {
 }
 
 export function SectionText({ text }: { text: string }) {
-  const blocks: ReactNode[] = [];
-  let bullets: string[] = [];
-  let lines: string[] = [];
-
-  // Finish the list or paragraph being collected, then start the next one.
-  const flush = () => {
-    if (bullets.length) {
-      blocks.push(
-        <ul key={blocks.length} className="list-disc space-y-1 pl-5">
-          {bullets.map((bullet, index) => <li key={index}>{withMarkers(bullet)}</li>)}
-        </ul>,
-      );
-    }
-    if (lines.length) blocks.push(<p key={blocks.length} className="whitespace-pre-line">{withMarkers(lines.join("\n"))}</p>);
-    bullets = [];
-    lines = [];
-  };
-
-  for (const line of text.split("\n")) {
-    if (line.startsWith("### ")) {
-      flush();
-      blocks.push(<h3 key={blocks.length} className="font-semibold">{line.slice(4)}</h3>);
-    } else if (/^\s*- /.test(line)) {
-      if (lines.length) flush();
-      bullets.push(line.replace(/^\s*- /, ""));
-    } else if (line.trim() === "") {
-      flush();
-    } else {
-      if (bullets.length) flush();
-      lines.push(line);
-    }
-  }
-  flush();
-  return <div className="space-y-3 leading-relaxed">{blocks}</div>;
+  return (
+    <div className="space-y-3 break-words leading-relaxed">
+      {parseBlocks(text).map((block, index) =>
+        block.type === "heading" ? <h3 key={index} className="font-semibold">{block.text}</h3>
+        : block.type === "paragraph" ? <p key={index} className="whitespace-pre-line">{withMarkers(block.text)}</p>
+        : (
+          <ul key={index} className="list-disc space-y-1 pl-5">
+            {block.items.map((item, position) => <li key={position}>{withMarkers(item)}</li>)}
+          </ul>
+        ))}
+    </div>
+  );
 }

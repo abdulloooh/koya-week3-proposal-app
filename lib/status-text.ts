@@ -38,7 +38,7 @@ export function describeStatus(status: ProposalStatus, role: Role, last?: Explai
     case "pending_approval":
       return `Submitted${last?.changes ? " again" : ""}${by}. ${last?.changes ? `${last.changes} ` : ""}${sales ? "It is waiting for an approver and is locked until they decide." : "Read the proposal and the checks, then approve or reject it."}`;
     case "approved":
-      return `Approved${by}. It is locked.${sales ? " Reopening it cancels the approval." : ""}`;
+      return `Approved${by}. It is locked.${sales ? " You can send it below. Reopening it cancels the approval." : ""}`;
     case "rejected":
       return `Rejected${by}. ${sales ? "Click Revise to make changes or to reply, then submit it again." : "The salesperson can now revise it or reply."}`;
     case "sent":

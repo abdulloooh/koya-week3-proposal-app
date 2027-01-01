@@ -42,6 +42,8 @@ lib/
   events.ts                        # event logging
   email.ts                         # Resend email from template
   proposal-pdf.tsx                 # PDF layout
+  public-proposal.ts               # the only details a client may see
+assets/fonts/                      # PDF font that includes the naira sign
 supabase-setup.sql                 # first database setup
 supabase-migration-002-logins.sql  # adds logins, roles and who did what; run second
 supabase-migration-003-client-details.sql  # edit client details on a draft; run third

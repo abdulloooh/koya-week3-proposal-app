@@ -4,6 +4,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // The PDF code opens these font files while running, so they must be uploaded with it.
+  outputFileTracingIncludes: { "/**": ["./assets/fonts/*.ttf"] },
   turbopack: {
     // Runs Tailwind on our CSS files.
     rules: { "*.css": { loaders: ["@tailwindcss/turbopack"], as: "*.css" } },

@@ -8,11 +8,13 @@ import { ApprovalHistory, type ApprovalRow } from "@/components/approval-history
 import { Messages } from "@/components/messages";
 import { StatusBadge } from "@/components/status-badge";
 import { SubmittedAnswers } from "@/components/submitted-answers";
+import { getAppUrl } from "@/lib/app-url";
 import { requirePageUser } from "@/lib/auth";
 import {
   figuresAddedByPeople, findFigureWarnings, findFormatWarnings, findLaterAdditions, findMismatchWarnings, findNameWarnings, findUnanswered,
   type VersionFacts,
 } from "@/lib/checks";
+import { buildClientEmail, maskEmail } from "@/lib/client-email";
 import { runDb } from "@/lib/db";
 import { loadProposal } from "@/lib/proposals";
 import { describeStatus, explainSteps } from "@/lib/status-text";
@@ -21,6 +23,7 @@ import { allowedActions } from "@/lib/transitions";
 import { SECTION_KEYS, SECTION_TITLES } from "@/lib/types";
 import { ApprovalPanel } from "./approval-panel";
 import { ClientDetails } from "./client-details";
+import { DeliveryPanel } from "./delivery-panel";
 import { SectionEditor } from "./section-editor";
 
 // Shown before the person's name, so the team can tell AI text from a person's. Clients never see it.
@@ -28,13 +31,15 @@ const HOW = { generated: "AI draft, requested by", regenerated: "AI rewrite, req
 
 type VersionRow = VersionFacts & { id: string; created_at: string; profiles: { full_name: string } | null };
 
+type DeliveryRow = { status: "sending" | "accepted" | "failed" | "unknown"; created_at: string; profiles: { full_name: string } | null };
+
 export default async function ProposalPage({ params }: PageProps<"/proposals/[id]">) {
   const { id } = await params;
   const user = await requirePageUser(`/proposals/${id}`);
   if (!z.uuid().safeParse(id).success) notFound();
 
   // Ask for everything at once, as none of these depends on another.
-  const [proposalResult, versionsResult, eventsResult, approvalsResult] = await Promise.all([
+  const [proposalResult, versionsResult, eventsResult, approvalsResult, deliveryResult] = await Promise.all([
     loadProposal(id),
     runDb<VersionRow[]>("loading the version history", (db) =>
       db.from("section_versions")
@@ -48,9 +53,12 @@ export default async function ProposalPage({ params }: PageProps<"/proposals/[id
       db.from("approvals")
         .select("id, revision, decision, note, created_at, profiles(full_name)")
         .eq("proposal_id", id).order("seq", { ascending: false }).returns<ApprovalRow[]>()),
+    runDb<DeliveryRow[]>("loading the last delivery", (db) =>
+      db.from("deliveries").select("status, created_at, profiles(full_name)")
+        .eq("proposal_id", id).order("created_at", { ascending: false }).limit(1).returns<DeliveryRow[]>()),
   ]);
   // The history is needed to judge the figures, so show an error instead of a misleading page.
-  if (!proposalResult.ok || !versionsResult.ok || !approvalsResult.ok) throw new Error("Proposal could not be loaded"); // app/error.tsx
+  if (!proposalResult.ok || !versionsResult.ok || !approvalsResult.ok || !deliveryResult.ok) throw new Error("Proposal could not be loaded"); // app/error.tsx
   const proposal = proposalResult.data;
   if (!proposal) notFound();
 
@@ -72,6 +80,16 @@ export default async function ProposalPage({ params }: PageProps<"/proposals/[id
   const mustFix = gaps.length + unanswered.length + (intake.client_email ? 0 : 1);
   const deciding = user.role === "approver" && proposal.status === "pending_approval";
   const approvalFailure = proposal.failures.approval;
+  const isFinal = proposal.status === "approved" || proposal.status === "sent";
+  // An attempt made before the latest approval belongs to an older version, so leave it out.
+  const delivery = deliveryResult.data.find((row) => row.created_at > (approvals[0]?.created_at ?? ""));
+  const attempt = delivery && `by ${delivery.profiles?.full_name ?? "unknown"}, ${formatWat(delivery.created_at)}`;
+  const deliverySummary = !delivery ? ""
+    : delivery.status === "accepted" ? `Sent ${attempt}. The email service accepted it.`
+    : delivery.status === "sending" ? `Sending was started ${attempt}, but no result is recorded yet. If this stays for 2 minutes, click Retry sending. It can't send a second copy.`
+    : `Last tried ${attempt}.`;
+  // The link appears only after the email was accepted, so nobody shares one too early.
+  const clientLink = proposal.status === "sent" && proposal.public_token ? `${getAppUrl()}/p/${proposal.public_token}` : null;
   const canEdit = user.role === "salesperson" && proposal.status === "draft";
 
   return (
@@ -100,6 +118,17 @@ export default async function ProposalPage({ params }: PageProps<"/proposals/[id
           <p role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800">
             {approvalFailure.message} <span className="text-xs">({formatWat(approvalFailure.at)})</span>
           </p>
+        )}
+        {isFinal && (
+          <DeliveryPanel
+            proposalId={id} sent={proposal.status === "sent"} canSend={user.role === "salesperson" && proposal.status === "approved"}
+            email={buildClientEmail(intake, clientLink ?? "[private link, created when you send]")}
+            intended={intake.client_email} actual={maskEmail(process.env.DEMO_RECIPIENT_EMAIL ?? "")}
+            link={clientLink} summary={deliverySummary}
+            failures={(["pdf", "send"] as const).filter((key) => proposal.failures[key]).map((key) => ({
+              message: proposal.failures[key].message, error: proposal.failures[key].error, when: formatWat(proposal.failures[key].at),
+            }))}
+          />
         )}
         <Messages approvals={approvals} />
         {deciding && additions.blank.length + additions.typed.length > 0 && (
