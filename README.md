@@ -68,6 +68,7 @@ Checks: `npm test`, `npm run typecheck`, `npm run lint` and `npm run build`.
 
 ## Documents
 
+- [docs/one-page-overview.pdf](docs/one-page-overview.pdf): the whole system on one page
 - [docs/expected-results.md](docs/expected-results.md): expected results, written before testing, and what happened
 - [docs/decisions.md](docs/decisions.md): choices, trade-offs, failures and fixes
 - [docs/demo-guide.md](docs/demo-guide.md): sample answers and how to test failures

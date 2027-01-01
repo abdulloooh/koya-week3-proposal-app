@@ -53,6 +53,7 @@ supabase-migration-004-submit-message.sql  # message with a submission; run four
 scripts/seed-users.ts              # creates the demo logins
 scripts/seed-demo.ts               # creates the demo proposal
 docs/expected-results.md           # test plan written before testing
+docs/one-page-overview.pdf         # one-page summary for the submission
 docs/decisions.md                  # design decisions, trade-offs, real test failures and fixes
 .env.example                       # variable names, empty values
 ```
